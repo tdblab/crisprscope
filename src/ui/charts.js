@@ -33,7 +33,7 @@ export function donut(parts, centerTop, centerBottom) {
 /** Indel size histogram. data: [[size, value]] where value is a percent. */
 export function indelBars(data, opts = {}) {
   const lo = opts.min ?? -30, hi = opts.max ?? 15;
-  const W = 760, H = 300, L = 62, Rm = 16, T = 18, Bm = 58;
+  const W = opts.W || 760, H = 300, L = 62, Rm = 16, T = 18, Bm = 58;
   const map = new Map(data);
   let maxV = 0; for (let s = lo; s <= hi; s++) if (s !== 0) maxV = Math.max(maxV, map.get(s) || 0);
   const ymax = niceMax(maxV || 1);
@@ -60,7 +60,7 @@ export function indelBars(data, opts = {}) {
 
 /** Along-the-amplicon modification frequency. positions: [{j, del, ins}] */
 export function positionPlot(positions, cut, guide, opts = {}) {
-  const W = 760, H = 280, L = 62, Rm = 16, T = 18, Bm = 56;
+  const W = opts.W || 760, H = 280, L = 62, Rm = 16, T = 18, Bm = 56;
   const m = positions.length;
   // ignore positions covered by few reads (they only add noise)
   let maxCov = 0; for (const p of positions) maxCov = Math.max(maxCov, p.cov);
@@ -101,8 +101,8 @@ export function positionPlot(positions, cut, guide, opts = {}) {
 }
 
 /** Sanger: noise (non-wild-type signal) along the trace, sample vs control. */
-export function aberrantPlot(sample, control, traceCut, win) {
-  const W = 760, H = 260, L = 62, Rm = 16, T = 16, Bm = 52;
+export function aberrantPlot(sample, control, traceCut, win, opts = {}) {
+  const W = opts.W || 760, H = 260, L = 62, Rm = 16, T = 16, Bm = 52;
   // rolling average over 7 bases so the trend is readable
   const smooth = (arr) => arr.map((p, i) => { let s = 0, n = 0; for (let d = -3; d <= 3; d++) { const q = arr[i + d]; if (q) { s += q.v; n++; } } return { k: p.k, v: s / n }; });
   sample = smooth(sample);
@@ -139,4 +139,122 @@ export function compositionBars(comp) {
     g += `<text class="val" x="${L + w + 8}" y="${y + rowH / 2}" dominant-baseline="central">${fmt(c.pct)}%</text>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" class="chart bars" role="img">${g}</svg>`;
+}
+
+
+/* ---------- publication figures ---------- */
+
+const BASEFILL = { A: '#b9e4b9', C: '#b9cff5', G: '#f7dd9e', T: '#f5b8b8', N: '#e5e7eb' };
+const BASESTRONG = { A: '#2e9a2e', C: '#2f6fd6', G: '#c98a00', T: '#d13d3d', N: '#888' };
+
+/**
+ * Turn an aligned allele view ({ref, read} with '-' gaps) into one column per
+ * reference base, so all rows line up. Inserted bases become a marker in front
+ * of the column they precede.
+ */
+export function viewToColumns(view) {
+  const cols = [];
+  let ins = '';
+  for (let c = 0; c < view.ref.length; c++) {
+    if (view.ref[c] === '-') { ins += view.read[c]; continue; }
+    cols.push({ r: view.ref[c], b: view.read[c], ins });
+    ins = '';
+  }
+  return cols;
+}
+
+/**
+ * Allele plot: reference on top, one row per allele, colored bases,
+ * deletions as dashes, insertions as purple bars, cut site as a dashed line.
+ * rows: [{cols, left?, right?, right2?}], refCols: columns of the reference,
+ * cutCol: index of the first column after the cut.
+ */
+export function alleleFigure(refCols, rows, cutCol, opts = {}) {
+  const cw = 17, ch = 24, gap = 5;
+  const leftW = opts.leftLabel ? 190 : 0;
+  const seqW = refCols.length * cw;
+  const rightW = opts.rightHeaders ? 190 : 0;
+  const top = 46;
+  const W = leftW + seqW + rightW + 20;
+  const H = top + (rows.length + 1) * (ch + gap) + 58;
+  let g = '';
+  const x0 = leftW + 10;
+  if (opts.rightHeaders) {
+    g += `<text class="fig-head" x="${x0 + seqW + 70}" y="${top - 10}" text-anchor="end">${esc(opts.rightHeaders[0])}</text>`;
+    g += `<text class="fig-head" x="${x0 + seqW + 180}" y="${top - 10}" text-anchor="end">${esc(opts.rightHeaders[1])}</text>`;
+  }
+  const row = (cols, y, isRef) => {
+    let r = '';
+    cols.forEach((c, i) => {
+      const x = x0 + i * cw;
+      const b = isRef ? c.r : c.b;
+      if (b === '-') {
+        r += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="#ffffff"/><line x1="${x + 2}" x2="${x + cw - 2}" y1="${y + ch / 2}" y2="${y + ch / 2}" stroke="#000" stroke-width="2"/>`;
+      } else {
+        const mism = !isRef && b !== c.r;
+        r += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="${BASEFILL[b] || BASEFILL.N}"/>`;
+        r += `<text x="${x + cw / 2}" y="${y + ch / 2 + 1}" class="fig-base${mism ? ' fig-mism' : ''}" text-anchor="middle" dominant-baseline="central"${mism ? ` style="fill:${BASESTRONG[b] || '#000'}"` : ''}>${b}</text>`;
+      }
+      if (!isRef && c.ins) {
+        r += `<rect x="${x - 2}" y="${y - 3}" width="4" height="${ch + 6}" fill="#6d4aff"><title>+${c.ins}</title></rect>`;
+        r += `<text x="${x}" y="${y - 6}" class="fig-ins" text-anchor="middle">+${c.ins.length}</text>`;
+      }
+    });
+    return r;
+  };
+  // reference
+  g += row(refCols, top, true);
+  if (opts.leftLabel) g += `<text class="fig-lab fig-bold" x="${leftW}" y="${top + ch / 2}" text-anchor="end" dominant-baseline="central">Reference</text>`;
+  rows.forEach((rw, i) => {
+    const y = top + (i + 1) * (ch + gap) + 6;
+    g += row(rw.cols, y, false);
+    if (opts.leftLabel) g += `<text class="fig-lab" x="${leftW}" y="${y + ch / 2}" text-anchor="end" dominant-baseline="central">${esc(rw.left || '')}</text>`;
+    if (rw.right != null) g += `<text class="fig-lab" x="${x0 + seqW + 70}" y="${y + ch / 2}" text-anchor="end" dominant-baseline="central">${esc(rw.right)}</text>`;
+    if (rw.right2 != null) g += `<text class="fig-lab" x="${x0 + seqW + 180}" y="${y + ch / 2}" text-anchor="end" dominant-baseline="central">${esc(rw.right2)}</text>`;
+  });
+  const yEnd = top + (rows.length + 1) * (ch + gap) + 6;
+  const xc = x0 + cutCol * cw;
+  g += `<line x1="${xc}" x2="${xc}" y1="${top - 26}" y2="${yEnd}" stroke="#000" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  g += `<text class="fig-lab" x="${xc}" y="${top - 30}" text-anchor="middle">cut</text>`;
+  // legend
+  const ly = yEnd + 28;
+  g += `<line x1="${x0}" x2="${x0 + 14}" y1="${ly}" y2="${ly}" stroke="#000" stroke-width="2"/><text class="fig-lab" x="${x0 + 22}" y="${ly}" dominant-baseline="central">deleted base</text>`;
+  g += `<rect x="${x0 + 150}" y="${ly - 11}" width="4" height="22" fill="#6d4aff"/><text class="fig-lab" x="${x0 + 162}" y="${ly}" dominant-baseline="central">insertion (+ number of bases)</text>`;
+  g += `<text class="fig-lab" x="${x0 + 420}" y="${ly}" dominant-baseline="central"><tspan class="fig-mism" style="fill:#d13d3d">T</tspan> base differs from reference</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart allele-fig" role="img">${g}</svg>`;
+}
+
+/** Chromatogram as vector graphics (for export). */
+export function traceSvg(res, ref, center, span = 60) {
+  const t = res.trace;
+  const col = { A: '#1a9a1a', C: '#1f5fd1', G: '#111111', T: '#d32f2f' };
+  const k0 = Math.max(0, Math.round(center - span / 2)), k1 = Math.min(t.peaks.length - 1, k0 + span);
+  const W = 1000, H = 330, top = 64, bottom = H - 58;
+  const x0 = t.peaks[k0] - 6, x1 = t.peaks[k1] + 6;
+  let maxY = 1;
+  for (const b of 'ACGT') { const a = t.traces[b]; for (let x = x0; x <= x1; x++) if (a[x] > maxY) maxY = a[x]; }
+  const X = (x) => ((x - x0) / (x1 - x0)) * W;
+  const Y = (v) => bottom - (Math.max(0, v) / maxY) * (bottom - top);
+  let g = `<rect width="${W}" height="${H}" fill="#fff"/>`;
+  for (const b of 'ACGT') {
+    const a = t.traces[b];
+    let d = '';
+    for (let x = Math.max(0, x0); x <= x1 && x < a.length; x++) d += `${d ? 'L' : 'M'}${X(x).toFixed(1)},${Y(a[x]).toFixed(1)}`;
+    g += `<path d="${d}" fill="none" stroke="${col[b]}" stroke-width="1.8"/>`;
+  }
+  const upInv = new Map();
+  if (res.upMap) res.upMap.forEach((k, j) => { if (k >= 0) upInv.set(k, j); });
+  for (let k = k0; k <= k1; k++) {
+    const px = X(t.peaks[k]);
+    const c = t.calls[k] || 'N';
+    g += `<text x="${px}" y="40" class="fig-base" text-anchor="middle" style="fill:${col[c] || '#000'}">${c}</text>`;
+    const j = k < res.traceCut && upInv.has(k) && res.traceCut - k > 6 ? upInv.get(k) : res.cut + (k - res.traceCut);
+    if (j >= 0 && j < ref.length) g += `<text x="${px}" y="${H - 26}" class="fig-base${ref[j] !== c ? ' fig-mism' : ''}" text-anchor="middle"${ref[j] !== c ? ' style="fill:#d32f2f"' : ''}>${ref[j]}</text>`;
+  }
+  if (res.traceCut > k0 && res.traceCut <= k1) {
+    const xc = (X(t.peaks[res.traceCut - 1]) + X(t.peaks[res.traceCut])) / 2;
+    g += `<line x1="${xc}" x2="${xc}" y1="16" y2="${H - 8}" stroke="#000" stroke-width="1.6" stroke-dasharray="6 5"/><text class="fig-lab" x="${xc}" y="13" text-anchor="middle">cut</text>`;
+  }
+  g += `<text class="fig-lab" x="4" y="18">Base calls</text><text class="fig-lab" x="4" y="${H - 4}">Reference</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${g}</svg>`;
 }

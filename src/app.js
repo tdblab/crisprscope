@@ -3,7 +3,9 @@ import { parseFastaText, locateGuide, guidesNear, cleanSeq } from './core/seq.js
 import { parseAB1 } from './core/ab1.js';
 import { analyzeTrace, findCutFromTraces } from './core/sanger.js';
 import { runNGS, initCompute, compute } from './engine.js';
-import { donut, indelBars, positionPlot, aberrantPlot, compositionBars } from './ui/charts.js';
+import { donut, indelBars, positionPlot, aberrantPlot, compositionBars, alleleFigure, viewToColumns, traceSvg } from './ui/charts.js';
+import { exportFigure } from './ui/export.js';
+import { alleleView } from './core/ngs.js';
 import { drawTrace } from './ui/trace-view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -244,8 +246,14 @@ function renderSanger(R) {
       <td class="num">${t.r2 != null ? t.r2.toFixed(3) : ''}</td>
       <td class="num">${t.noise != null ? pct(t.noise) : ''}</td></tr>`).join('')}
     </tbody></table></div></div>`;
+  const cloneFig = sangerCloneFigure(R);
+  if (cloneFig) {
+    figs.set('sanger-clones', { name: 'crisprscope_single_allele_traces', make: () => sangerCloneFigure(R) });
+    h += `<div class="card"><div class="card-head"><div><h3>Sequences of single-allele traces</h3><div class="sub">The exact sequence around the cut in clean traces (for example clones), read from the base calls and lined up with the reference.</div></div>${expButtons('sanger-clones')}</div><div class="fig-wrap">${cloneFig}</div></div>`;
+  }
   h += `<div id="traceDetail"></div>`;
   $('results').innerHTML = h;
+  bindExports($('results'));
   $('results').querySelectorAll('tr.clickable').forEach((tr) => (tr.onclick = () => { R.sel = +tr.dataset.i; renderSanger(R); $('traceDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   $('csvSanger').onclick = () => downloadText('crisprscope_sanger.csv', sangerCsv(R));
   renderTraceDetail(R);
@@ -265,13 +273,13 @@ function renderTraceDetail(R) {
   if (!t || t.error) { box.innerHTML = ''; return; }
   const ctrl = R.traces.find((x) => x.isControl);
   let h = `<div class="card"><div class="card-head"><div><h3>${esc(shortTrace(t.name))}</h3><div class="sub">${t.reversed ? 'Read from the reverse strand and flipped to match the reference. ' : ''}Cut site lies at trace base ${t.traceCut}.</div></div>
-    <div class="tool-row"><button class="btn small" data-dl="svg-ab">Download noise plot (SVG)</button></div></div>`;
+    ${expButtons('trace-chrom', 'Chromatogram')}</div>`;
   if (t.warning) h += `<div class="note warn">${esc(t.warning)}</div>`;
   h += `<canvas class="trace" id="traceCanvas"></canvas>
     <div class="trace-nav"><button class="btn small" id="tPrev">◀ Back</button><button class="btn small" id="tCut">Center on cut</button><button class="btn small" id="tNext">Forward ▶</button><span>Green A, blue C, ${document.documentElement.dataset.theme === 'dark' ? 'yellow' : 'black'} G, red T</span></div>`;
   if (t.composition) {
-    h += `<div class="two" style="margin-top:18px"><div><h3 style="font-size:16px">Estimated mix of alleles</h3><div class="sub">Share of the trace signal after the cut</div>${compositionBars(t.composition)}</div>
-      <div id="svg-ab"><h3 style="font-size:16px">Signal that does not match wild type</h3><div class="sub">Averaged over 7 bases. Low before the cut, and higher after it when the sample is edited. The shaded part was used for the estimate.</div>${aberrantPlot(t.aberrant, ctrl ? ctrl.aberrant : null, t.traceCut, t.window)}</div></div>`;
+    h += `<div class="two" style="margin-top:18px"><div><div class="card-head"><div><h3 style="font-size:16px">Estimated mix of alleles</h3><div class="sub">Share of the trace signal after the cut</div></div>${expButtons('trace-comp')}</div>${compositionBars(t.composition)}</div>
+      <div><div class="card-head"><h3 style="font-size:16px">Signal that does not match wild type</h3>${expButtons('trace-ab')}</div><div class="sub" style="margin-top:-8px">Averaged over 7 bases. Low before the cut, and higher after it when the sample is edited. The shaded part was used for the estimate.</div>${aberrantPlot(t.aberrant, ctrl ? ctrl.aberrant : null, t.traceCut, t.window)}</div></div>`;
   }
   h += '</div>';
   box.innerHTML = h;
@@ -281,7 +289,11 @@ function renderTraceDetail(R) {
   $('tPrev').onclick = () => { center = Math.max(35, center - 50); draw(); };
   $('tNext').onclick = () => { center = Math.min(t.trace.peaks.length - 35, center + 50); draw(); };
   $('tCut').onclick = () => { center = t.traceCut; draw(); };
-  bindSvgDownloads(box);
+  const nm = shortTrace(t.name);
+  figs.set('trace-chrom', { name: `crisprscope_${nm}_chromatogram`, make: () => traceSvg(t, R.ref, center, 60) });
+  figs.set('trace-comp', { name: `crisprscope_${nm}_allele_mix`, make: () => compositionBars(t.composition || []) });
+  figs.set('trace-ab', { name: `crisprscope_${nm}_signal`, make: (W) => aberrantPlot(t.aberrant, ctrl ? ctrl.aberrant : null, t.traceCut, t.window, { W }) });
+  bindExports(box);
   window.onresize = draw;
 }
 
@@ -312,7 +324,9 @@ function renderNgs(R) {
   $('results').innerHTML = h;
   R.results.forEach((a, ai) => {
     const el = $(`amp-${ai}`); if (!el) return;
-    bindSvgDownloads(el);
+    bindExports(el);
+    const sel = el.querySelector('[data-nalleles]');
+    if (sel) sel.onchange = () => { el.querySelector('.allele-fig-wrap').innerHTML = ngsAlleleFigure(a, +sel.value); };
     const b = el.querySelector('[data-csv]');
     if (b) b.onclick = () => downloadText(`crisprscope_${a.name.replace(/[^\w.-]+/g, '_')}_alleles.csv`, allelesCsv(a));
     const s = el.querySelector('[data-csvpos]');
@@ -342,11 +356,20 @@ function ampliconSection(a, ai) {
     ${kpi('In-frame', pct(inf), 'length a multiple of 3', 'var(--if)')}
   </div>`;
   h += `<div class="two">
-    <div class="card"><h3>Outcome of all reads</h3><div class="sub">Window: ±${q.window} bp around the cut</div>${donut(parts, pct(eff), 'edited')}
+    <div class="card"><div class="card-head"><div><h3>Outcome of all reads</h3><div class="sub">Window: ±${q.window} bp around the cut</div></div>${expButtons(`donut-${ai}`, '')}</div>${donut(parts, pct(eff), 'edited')}
       <ul class="legend-list">${parts.map((p) => `<li><span class="sw ${p.cls}" style="background:var(--${p.cls.slice(2)})"></span>${p.label}<span class="pct">${pct((100 * p.value) / N)}</span></li>`).join('')}</ul></div>
-    <div class="card" id="svg-hist-${ai}"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div><button class="btn small" data-dl="svg-hist-${ai}">SVG</button></div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
+    <div class="card"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div>${expButtons(`hist-${ai}`)}</div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
   </div>`;
-  h += `<div class="card" id="svg-pos-${ai}"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row"><button class="btn small" data-dl="svg-pos-${ai}">SVG</button><button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
+  h += `<div class="card"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row">${expButtons(`pos-${ai}`)}<button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
+  // figures for export
+  const nm = a.name.replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  figs.set(`donut-${ai}`, { name: `crisprscope_${nm}_outcome`, make: () => outcomeFigure(parts, N, pct(eff)) });
+  figs.set(`hist-${ai}`, { name: `crisprscope_${nm}_indel_sizes`, make: (W) => indelBars(hist, { min: -maxDel, max: 15, W }) });
+  figs.set(`pos-${ai}`, { name: `crisprscope_${nm}_indel_positions`, make: (W) => positionPlot(q.positions, a.cut, a.guide, { W }) });
+  figs.set(`alleles-${ai}`, { name: `crisprscope_${nm}_alleles`, make: () => ngsAlleleFigure(a, +(document.querySelector(`#amp-${ai} [data-nalleles]`)?.value || 10)) });
+  h += `<div class="card"><div class="card-head"><div><h3>Allele figure</h3><div class="sub">The most common alleles, ready for a paper. Bases are colored, deletions are dashes and insertions are purple bars.</div></div>
+    <div class="tool-row"><label class="mini">Show <select data-nalleles style="width:auto;padding:4px 8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> alleles</label>${expButtons(`alleles-${ai}`)}</div></div>
+    <div class="fig-wrap allele-fig-wrap">${ngsAlleleFigure(a, 10)}</div></div>`;
   const top = q.alleles.slice(0, 25);
   h += `<div class="card"><div class="card-head"><div><h3>Most common alleles</h3><div class="sub">Sequence around the cut. <span class="seq"><b class="bd">-</b></span> deleted base, <span class="seq"><b class="bi">A</b></span> inserted base, <span class="seq cutmark">|</span> cut site.</div></div><button class="btn small" data-csv>Download all alleles (CSV)</button></div>
     <div class="tbl-wrap"><table><thead><tr><th class="num">Reads</th><th class="num">Share</th><th>Type</th><th>Sequence</th><th>Change</th></tr></thead><tbody>
@@ -355,6 +378,17 @@ function ampliconSection(a, ai) {
     </tbody></table></div></div>`;
   h += '</div>';
   return h;
+}
+
+/** Outcome ring with its legend, as one figure. */
+function outcomeFigure(parts, N, center) {
+  const ring = donut(parts, center, 'edited').replace('<svg viewBox="0 0 200 200"', '<svg x="10" y="10" width="200" height="200" viewBox="0 0 200 200"');
+  let leg = '';
+  parts.forEach((p, i) => {
+    const y = 70 + i * 34;
+    leg += `<rect class="${p.cls}" x="240" y="${y - 9}" width="18" height="18" rx="4"/><text class="tick" x="268" y="${y}" dominant-baseline="central">${p.label}</text><text class="val" x="470" y="${y}" text-anchor="end" dominant-baseline="central">${((100 * p.value) / N).toFixed(1)}%</text>`;
+  });
+  return `<svg viewBox="0 0 490 220" class="chart" role="img">${ring}${leg}</svg>`;
 }
 
 function alleleHtml(view, q, a, refRow) {
@@ -396,19 +430,57 @@ function downloadText(name, text, type = 'text/csv') {
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-function bindSvgDownloads(root) {
-  root.querySelectorAll('[data-dl]').forEach((b) => (b.onclick = () => {
-    const svg = document.getElementById(b.dataset.dl)?.querySelector('svg');
-    if (svg) downloadText(`crisprscope_${b.dataset.dl}.svg`, inlineSvg(svg), 'image/svg+xml');
+/* ---------- publication figures ---------- */
+// Every exportable figure is registered with a function that rebuilds it at a
+// given layout width, so exports are redrawn in print style, not screenshots.
+const figs = new Map();
+function figSettings() {
+  return { widthMm: +$('figWidth').value || 180, dpi: +$('figDpi').value || 300, transparent: $('figTransparent').checked };
+}
+function expButtons(id, label = 'Export') {
+  return `<span class="exp" title="Save as a publication figure (size and resolution are in Settings)"><span class="exp-l">${label}</span><button data-fig="${id}" data-fmt="svg">SVG</button><button data-fig="${id}" data-fmt="png">PNG</button><button data-fig="${id}" data-fmt="jpg">JPG</button></span>`;
+}
+function bindExports(root) {
+  root.querySelectorAll('[data-fig]').forEach((b) => (b.onclick = async () => {
+    const f = figs.get(b.dataset.fig);
+    if (!f) return;
+    b.disabled = true;
+    try { await exportFigure(f.name, f.make, b.dataset.fmt, figSettings()); }
+    catch (e) { alert('Could not export the figure: ' + e.message); }
+    finally { b.disabled = false; }
   }));
 }
-function inlineSvg(svg) {
-  const clone = svg.cloneNode(true);
-  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
-  const props = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-weight', 'font-family', 'opacity'];
-  src.forEach((el, i) => { const cs = getComputedStyle(el); dst[i].setAttribute('style', props.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';')); });
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  return new XMLSerializer().serializeToString(clone);
+
+/** Allele plot rows for sequencing results. */
+function ngsAlleleFigure(a, n, flank = 20) {
+  const q = a.q, N = q.summary.reads || 1;
+  const wt = q.alleles.find((x) => x.key === 'WT');
+  const lo = q.viewStart, c0 = a.cut - lo - flank, c1 = a.cut - lo + flank;
+  const refView = wt ? wt.view : { ref: a.ref.slice(lo, lo + 50), read: a.ref.slice(lo, lo + 50) };
+  const refCols = viewToColumns(refView).slice(Math.max(0, c0), c1);
+  const rows = q.alleles.filter((al) => al.view).slice(0, n).map((al) => ({
+    cols: viewToColumns(al.view).slice(Math.max(0, c0), c1),
+    left: al.type === 'Unmodified' ? 'Unmodified' : al.desc.replace(/ \(([ACGTN]+)\)/g, ' $1'),
+    right: `${((100 * al.count) / N).toFixed(2)}%`, right2: al.count.toLocaleString(),
+  }));
+  return alleleFigure(refCols, rows, a.cut - lo - Math.max(0, c0), { leftLabel: true, rightHeaders: ['Reads (%)', 'Reads'] });
+}
+
+/** Sequence figure of clean (single-allele) Sanger traces. */
+function sangerCloneFigure(R, flank = 20) {
+  const lo = R.cut - flank, hi = R.cut + flank;
+  const rows = [];
+  for (const t of R.traces) {
+    if (t.error || !t.directAln || !(t.clonal || t.isControl)) continue;
+    const al = t.directAln.aln;
+    if (al.refStart > lo || al.refEnd < hi) continue;
+    const v = alleleView(t.directAln.read, R.ref, al, lo, hi);
+    const size = t.clonal ? t.clonal.size : 0;
+    rows.push({ cols: viewToColumns(v), left: shortTrace(t.name), right: t.isControl ? 'control' : size === 0 ? 'no indel' : `${size > 0 ? '+' : ''}${size} bp` });
+  }
+  if (!rows.length) return null;
+  const refCols = [...R.ref.slice(lo, hi)].map((r) => ({ r, b: r, ins: '' }));
+  return alleleFigure(refCols, rows, flank, { leftLabel: true, rightHeaders: ['Indel', ''] });
 }
 
 /* ---------- demo ---------- */

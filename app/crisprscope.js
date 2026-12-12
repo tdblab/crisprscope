@@ -1230,7 +1230,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   function indelBars(data, opts = {}) {
     const lo = opts.min ?? -30, hi = opts.max ?? 15;
-    const W = 760, H = 300, L = 62, Rm = 16, T = 18, Bm = 58;
+    const W = opts.W || 760, H = 300, L = 62, Rm = 16, T = 18, Bm = 58;
     const map = new Map(data);
     let maxV = 0;
     for (let s = lo; s <= hi; s++) if (s !== 0) maxV = Math.max(maxV, map.get(s) || 0);
@@ -1256,7 +1256,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${g}</svg>`;
   }
   function positionPlot(positions, cut, guide, opts = {}) {
-    const W = 760, H = 280, L = 62, Rm = 16, T = 18, Bm = 56;
+    const W = opts.W || 760, H = 280, L = 62, Rm = 16, T = 18, Bm = 56;
     const m = positions.length;
     let maxCov = 0;
     for (const p of positions) maxCov = Math.max(maxCov, p.cov);
@@ -1297,8 +1297,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (positions.some((p) => p.low)) g += `<g class="legend"><rect class="low-band" x="${W - 250}" y="${T + 24}" width="14" height="14" rx="3"/><text x="${W - 230}" y="${T + 35}">Too few reads</text></g>`;
     return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${g}</svg>`;
   }
-  function aberrantPlot(sample, control, traceCut, win) {
-    const W = 760, H = 260, L = 62, Rm = 16, T = 16, Bm = 52;
+  function aberrantPlot(sample, control, traceCut, win, opts = {}) {
+    const W = opts.W || 760, H = 260, L = 62, Rm = 16, T = 16, Bm = 52;
     const smooth = (arr) => arr.map((p, i) => {
       let s = 0, n = 0;
       for (let d = -3; d <= 3; d++) {
@@ -1345,6 +1345,254 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       g += `<text class="val" x="${L + w + 8}" y="${y + rowH / 2}" dominant-baseline="central">${fmt(c.pct)}%</text>`;
     });
     return `<svg viewBox="0 0 ${W} ${H}" class="chart bars" role="img">${g}</svg>`;
+  }
+  var BASEFILL = { A: "#b9e4b9", C: "#b9cff5", G: "#f7dd9e", T: "#f5b8b8", N: "#e5e7eb" };
+  var BASESTRONG = { A: "#2e9a2e", C: "#2f6fd6", G: "#c98a00", T: "#d13d3d", N: "#888" };
+  function viewToColumns(view) {
+    const cols = [];
+    let ins = "";
+    for (let c = 0; c < view.ref.length; c++) {
+      if (view.ref[c] === "-") {
+        ins += view.read[c];
+        continue;
+      }
+      cols.push({ r: view.ref[c], b: view.read[c], ins });
+      ins = "";
+    }
+    return cols;
+  }
+  function alleleFigure(refCols, rows, cutCol, opts = {}) {
+    const cw = 17, ch = 24, gap = 5;
+    const leftW = opts.leftLabel ? 190 : 0;
+    const seqW = refCols.length * cw;
+    const rightW = opts.rightHeaders ? 190 : 0;
+    const top = 46;
+    const W = leftW + seqW + rightW + 20;
+    const H = top + (rows.length + 1) * (ch + gap) + 58;
+    let g = "";
+    const x0 = leftW + 10;
+    if (opts.rightHeaders) {
+      g += `<text class="fig-head" x="${x0 + seqW + 70}" y="${top - 10}" text-anchor="end">${esc(opts.rightHeaders[0])}</text>`;
+      g += `<text class="fig-head" x="${x0 + seqW + 180}" y="${top - 10}" text-anchor="end">${esc(opts.rightHeaders[1])}</text>`;
+    }
+    const row = (cols, y, isRef) => {
+      let r = "";
+      cols.forEach((c, i) => {
+        const x = x0 + i * cw;
+        const b = isRef ? c.r : c.b;
+        if (b === "-") {
+          r += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="#ffffff"/><line x1="${x + 2}" x2="${x + cw - 2}" y1="${y + ch / 2}" y2="${y + ch / 2}" stroke="#000" stroke-width="2"/>`;
+        } else {
+          const mism = !isRef && b !== c.r;
+          r += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="${BASEFILL[b] || BASEFILL.N}"/>`;
+          r += `<text x="${x + cw / 2}" y="${y + ch / 2 + 1}" class="fig-base${mism ? " fig-mism" : ""}" text-anchor="middle" dominant-baseline="central"${mism ? ` style="fill:${BASESTRONG[b] || "#000"}"` : ""}>${b}</text>`;
+        }
+        if (!isRef && c.ins) {
+          r += `<rect x="${x - 2}" y="${y - 3}" width="4" height="${ch + 6}" fill="#6d4aff"><title>+${c.ins}</title></rect>`;
+          r += `<text x="${x}" y="${y - 6}" class="fig-ins" text-anchor="middle">+${c.ins.length}</text>`;
+        }
+      });
+      return r;
+    };
+    g += row(refCols, top, true);
+    if (opts.leftLabel) g += `<text class="fig-lab fig-bold" x="${leftW}" y="${top + ch / 2}" text-anchor="end" dominant-baseline="central">Reference</text>`;
+    rows.forEach((rw, i) => {
+      const y = top + (i + 1) * (ch + gap) + 6;
+      g += row(rw.cols, y, false);
+      if (opts.leftLabel) g += `<text class="fig-lab" x="${leftW}" y="${y + ch / 2}" text-anchor="end" dominant-baseline="central">${esc(rw.left || "")}</text>`;
+      if (rw.right != null) g += `<text class="fig-lab" x="${x0 + seqW + 70}" y="${y + ch / 2}" text-anchor="end" dominant-baseline="central">${esc(rw.right)}</text>`;
+      if (rw.right2 != null) g += `<text class="fig-lab" x="${x0 + seqW + 180}" y="${y + ch / 2}" text-anchor="end" dominant-baseline="central">${esc(rw.right2)}</text>`;
+    });
+    const yEnd = top + (rows.length + 1) * (ch + gap) + 6;
+    const xc = x0 + cutCol * cw;
+    g += `<line x1="${xc}" x2="${xc}" y1="${top - 26}" y2="${yEnd}" stroke="#000" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+    g += `<text class="fig-lab" x="${xc}" y="${top - 30}" text-anchor="middle">cut</text>`;
+    const ly = yEnd + 28;
+    g += `<line x1="${x0}" x2="${x0 + 14}" y1="${ly}" y2="${ly}" stroke="#000" stroke-width="2"/><text class="fig-lab" x="${x0 + 22}" y="${ly}" dominant-baseline="central">deleted base</text>`;
+    g += `<rect x="${x0 + 150}" y="${ly - 11}" width="4" height="22" fill="#6d4aff"/><text class="fig-lab" x="${x0 + 162}" y="${ly}" dominant-baseline="central">insertion (+ number of bases)</text>`;
+    g += `<text class="fig-lab" x="${x0 + 420}" y="${ly}" dominant-baseline="central"><tspan class="fig-mism" style="fill:#d13d3d">T</tspan> base differs from reference</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart allele-fig" role="img">${g}</svg>`;
+  }
+  function traceSvg(res, ref, center, span = 60) {
+    const t = res.trace;
+    const col = { A: "#1a9a1a", C: "#1f5fd1", G: "#111111", T: "#d32f2f" };
+    const k0 = Math.max(0, Math.round(center - span / 2)), k1 = Math.min(t.peaks.length - 1, k0 + span);
+    const W = 1e3, H = 330, top = 64, bottom = H - 58;
+    const x0 = t.peaks[k0] - 6, x1 = t.peaks[k1] + 6;
+    let maxY = 1;
+    for (const b of "ACGT") {
+      const a = t.traces[b];
+      for (let x = x0; x <= x1; x++) if (a[x] > maxY) maxY = a[x];
+    }
+    const X = (x) => (x - x0) / (x1 - x0) * W;
+    const Y = (v) => bottom - Math.max(0, v) / maxY * (bottom - top);
+    let g = `<rect width="${W}" height="${H}" fill="#fff"/>`;
+    for (const b of "ACGT") {
+      const a = t.traces[b];
+      let d = "";
+      for (let x = Math.max(0, x0); x <= x1 && x < a.length; x++) d += `${d ? "L" : "M"}${X(x).toFixed(1)},${Y(a[x]).toFixed(1)}`;
+      g += `<path d="${d}" fill="none" stroke="${col[b]}" stroke-width="1.8"/>`;
+    }
+    const upInv = /* @__PURE__ */ new Map();
+    if (res.upMap) res.upMap.forEach((k, j) => {
+      if (k >= 0) upInv.set(k, j);
+    });
+    for (let k = k0; k <= k1; k++) {
+      const px = X(t.peaks[k]);
+      const c = t.calls[k] || "N";
+      g += `<text x="${px}" y="40" class="fig-base" text-anchor="middle" style="fill:${col[c] || "#000"}">${c}</text>`;
+      const j = k < res.traceCut && upInv.has(k) && res.traceCut - k > 6 ? upInv.get(k) : res.cut + (k - res.traceCut);
+      if (j >= 0 && j < ref.length) g += `<text x="${px}" y="${H - 26}" class="fig-base${ref[j] !== c ? " fig-mism" : ""}" text-anchor="middle"${ref[j] !== c ? ' style="fill:#d32f2f"' : ""}>${ref[j]}</text>`;
+    }
+    if (res.traceCut > k0 && res.traceCut <= k1) {
+      const xc = (X(t.peaks[res.traceCut - 1]) + X(t.peaks[res.traceCut])) / 2;
+      g += `<line x1="${xc}" x2="${xc}" y1="16" y2="${H - 8}" stroke="#000" stroke-width="1.6" stroke-dasharray="6 5"/><text class="fig-lab" x="${xc}" y="13" text-anchor="middle">cut</text>`;
+    }
+    g += `<text class="fig-lab" x="4" y="18">Base calls</text><text class="fig-lab" x="4" y="${H - 4}">Reference</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${g}</svg>`;
+  }
+
+  // ../crisprscope/src/ui/export.js
+  var PUB_CSS = `
+  text { font-family: Arial, Helvetica, sans-serif; fill: #000; }
+  .grid { stroke: #d9d9d9; stroke-width: 1; }
+  .tick { font-size: 15px; fill: #000; }
+  .label { font-size: 16px; font-weight: 700; fill: #000; }
+  .val { font-size: 15px; font-weight: 700; fill: #000; }
+  .legend text { font-size: 15px; fill: #000; }
+  .axis-zero { stroke: #555; stroke-dasharray: 3 4; }
+  .c-del { fill: #e0524f; } .c-ins { fill: #2f6fd6; } .c-wt { fill: #a6adbf; } .c-fs { fill: #6d4aff; } .c-if { fill: #14a090; }
+  .c-sample { fill: #6d4aff; } .c-ctrl { fill: #9aa3b5; }
+  .donut path { stroke: #fff; stroke-width: 2; }
+  .donut-big { font-size: 34px; font-weight: 700; fill: #000; }
+  .donut-small { font-size: 14px; fill: #000; }
+  .area-del { fill: rgba(224, 82, 79, 0.22); }
+  .line-del { fill: none; stroke: #e0524f; stroke-width: 2; }
+  .line-ins { fill: none; stroke: #2f6fd6; stroke-width: 2; }
+  .line-sample { fill: none; stroke: #6d4aff; stroke-width: 2; }
+  .line-ctrl { fill: none; stroke: #9aa3b5; stroke-width: 2; }
+  .cut-line { stroke: #000; stroke-width: 1.6; stroke-dasharray: 6 5; }
+  .cut-text { fill: #000; font-size: 14px; font-weight: 700; }
+  .guide-band { fill: rgba(109, 74, 255, 0.10); }
+  .win-band { fill: rgba(14, 165, 233, 0.10); }
+  .low-band { fill: rgba(0, 0, 0, 0.06); }
+  .fig-base { font-family: "Courier New", Courier, monospace; font-size: 15px; font-weight: 700; fill: #000; }
+  .fig-mism { font-weight: 900; }
+  .fig-lab { font-size: 14px; fill: #000; }
+  .fig-bold { font-weight: 700; }
+  .fig-head { font-size: 13px; font-weight: 700; fill: #000; }
+  .fig-ins { font-size: 11px; font-weight: 700; fill: #000; }
+`;
+  function publicationSvg(svgString, widthMm, transparent = false) {
+    const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
+    const svg = doc.documentElement;
+    const vb = (svg.getAttribute("viewBox") || "0 0 800 400").split(/\s+/).map(Number);
+    const heightMm = widthMm * vb[3] / vb[2];
+    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svg.setAttribute("width", `${widthMm}mm`);
+    svg.setAttribute("height", `${heightMm.toFixed(2)}mm`);
+    svg.removeAttribute("class");
+    const style = doc.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = PUB_CSS;
+    svg.insertBefore(style, svg.firstChild);
+    if (!transparent) {
+      const bg = doc.createElementNS("http://www.w3.org/2000/svg", "rect");
+      bg.setAttribute("x", vb[0]);
+      bg.setAttribute("y", vb[1]);
+      bg.setAttribute("width", vb[2]);
+      bg.setAttribute("height", vb[3]);
+      bg.setAttribute("fill", "#ffffff");
+      svg.insertBefore(bg, style.nextSibling);
+    }
+    return { text: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svg), ratio: vb[3] / vb[2] };
+  }
+  var CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 4294967295;
+    for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  }
+  function pngWithDpi(buf, dpi) {
+    const src = new Uint8Array(buf);
+    const ppm = Math.round(dpi / 0.0254);
+    const chunk = new Uint8Array(21);
+    const dv = new DataView(chunk.buffer);
+    dv.setUint32(0, 9);
+    chunk.set([112, 72, 89, 115], 4);
+    dv.setUint32(8, ppm);
+    dv.setUint32(12, ppm);
+    chunk[16] = 1;
+    dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+    const at = 33;
+    const out = new Uint8Array(src.length + 21);
+    out.set(src.subarray(0, at), 0);
+    out.set(chunk, at);
+    out.set(src.subarray(at), at + 21);
+    return out;
+  }
+  function jpgWithDpi(buf, dpi) {
+    const b = new Uint8Array(buf);
+    if (b[2] === 255 && b[3] === 224 && String.fromCharCode(b[6], b[7], b[8], b[9]) === "JFIF") {
+      b[13] = 1;
+      b[14] = dpi >> 8;
+      b[15] = dpi & 255;
+      b[16] = dpi >> 8;
+      b[17] = dpi & 255;
+    }
+    return b;
+  }
+  async function rasterize(svgText, ratio, widthMm, dpi, format, transparent) {
+    const wPx = Math.round(widthMm / 25.4 * dpi), hPx = Math.round(wPx * ratio);
+    const url = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml" }));
+    try {
+      const img = new Image();
+      img.width = wPx;
+      img.height = hPx;
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = () => rej(new Error("Could not draw the figure"));
+        img.src = url;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = wPx;
+      canvas.height = hPx;
+      const ctx = canvas.getContext("2d");
+      if (format === "jpg" || !transparent) {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, wPx, hPx);
+      }
+      ctx.drawImage(img, 0, 0, wPx, hPx);
+      const blob = await new Promise((r) => canvas.toBlob(r, format === "jpg" ? "image/jpeg" : "image/png", 0.95));
+      const buf = await blob.arrayBuffer();
+      const bytes = format === "jpg" ? jpgWithDpi(buf, dpi) : pngWithDpi(buf, dpi);
+      return new Blob([bytes], { type: format === "jpg" ? "image/jpeg" : "image/png" });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  function saveBlob(name, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3e3);
+  }
+  async function exportFigure(name, makeSvg, format, settings) {
+    const layoutW = settings.widthMm <= 100 ? 540 : settings.widthMm <= 140 ? 650 : 760;
+    const { text, ratio } = publicationSvg(makeSvg(layoutW), settings.widthMm, settings.transparent && format !== "jpg");
+    const base = name.replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").replace(/_$/, "");
+    if (format === "svg") return saveBlob(`${base}.svg`, new Blob([text], { type: "image/svg+xml" }));
+    const blob = await rasterize(text, ratio, settings.widthMm, settings.dpi, format, settings.transparent);
+    saveBlob(`${base}_${settings.dpi}dpi.${format}`, blob);
   }
 
   // ../crisprscope/src/ui/trace-view.js
@@ -1713,8 +1961,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       <td class="num">${t.r2 != null ? t.r2.toFixed(3) : ""}</td>
       <td class="num">${t.noise != null ? pct(t.noise) : ""}</td></tr>`).join("")}
     </tbody></table></div></div>`;
+    const cloneFig = sangerCloneFigure(R);
+    if (cloneFig) {
+      figs.set("sanger-clones", { name: "crisprscope_single_allele_traces", make: () => sangerCloneFigure(R) });
+      h += `<div class="card"><div class="card-head"><div><h3>Sequences of single-allele traces</h3><div class="sub">The exact sequence around the cut in clean traces (for example clones), read from the base calls and lined up with the reference.</div></div>${expButtons("sanger-clones")}</div><div class="fig-wrap">${cloneFig}</div></div>`;
+    }
     h += `<div id="traceDetail"></div>`;
     $("results").innerHTML = h;
+    bindExports($("results"));
     $("results").querySelectorAll("tr.clickable").forEach((tr) => tr.onclick = () => {
       R.sel = +tr.dataset.i;
       renderSanger(R);
@@ -1744,13 +1998,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     const ctrl = R.traces.find((x) => x.isControl);
     let h = `<div class="card"><div class="card-head"><div><h3>${esc2(shortTrace(t.name))}</h3><div class="sub">${t.reversed ? "Read from the reverse strand and flipped to match the reference. " : ""}Cut site lies at trace base ${t.traceCut}.</div></div>
-    <div class="tool-row"><button class="btn small" data-dl="svg-ab">Download noise plot (SVG)</button></div></div>`;
+    ${expButtons("trace-chrom", "Chromatogram")}</div>`;
     if (t.warning) h += `<div class="note warn">${esc2(t.warning)}</div>`;
     h += `<canvas class="trace" id="traceCanvas"></canvas>
     <div class="trace-nav"><button class="btn small" id="tPrev">\u25C0 Back</button><button class="btn small" id="tCut">Center on cut</button><button class="btn small" id="tNext">Forward \u25B6</button><span>Green A, blue C, ${document.documentElement.dataset.theme === "dark" ? "yellow" : "black"} G, red T</span></div>`;
     if (t.composition) {
-      h += `<div class="two" style="margin-top:18px"><div><h3 style="font-size:16px">Estimated mix of alleles</h3><div class="sub">Share of the trace signal after the cut</div>${compositionBars(t.composition)}</div>
-      <div id="svg-ab"><h3 style="font-size:16px">Signal that does not match wild type</h3><div class="sub">Averaged over 7 bases. Low before the cut, and higher after it when the sample is edited. The shaded part was used for the estimate.</div>${aberrantPlot(t.aberrant, ctrl ? ctrl.aberrant : null, t.traceCut, t.window)}</div></div>`;
+      h += `<div class="two" style="margin-top:18px"><div><div class="card-head"><div><h3 style="font-size:16px">Estimated mix of alleles</h3><div class="sub">Share of the trace signal after the cut</div></div>${expButtons("trace-comp")}</div>${compositionBars(t.composition)}</div>
+      <div><div class="card-head"><h3 style="font-size:16px">Signal that does not match wild type</h3>${expButtons("trace-ab")}</div><div class="sub" style="margin-top:-8px">Averaged over 7 bases. Low before the cut, and higher after it when the sample is edited. The shaded part was used for the estimate.</div>${aberrantPlot(t.aberrant, ctrl ? ctrl.aberrant : null, t.traceCut, t.window)}</div></div>`;
     }
     h += "</div>";
     box.innerHTML = h;
@@ -1772,7 +2026,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       center = t.traceCut;
       draw();
     };
-    bindSvgDownloads(box);
+    const nm = shortTrace(t.name);
+    figs.set("trace-chrom", { name: `crisprscope_${nm}_chromatogram`, make: () => traceSvg(t, R.ref, center, 60) });
+    figs.set("trace-comp", { name: `crisprscope_${nm}_allele_mix`, make: () => compositionBars(t.composition || []) });
+    figs.set("trace-ab", { name: `crisprscope_${nm}_signal`, make: (W) => aberrantPlot(t.aberrant, ctrl ? ctrl.aberrant : null, t.traceCut, t.window, { W }) });
+    bindExports(box);
     window.onresize = draw;
   }
   function sangerCsv(R) {
@@ -1812,7 +2070,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     R.results.forEach((a, ai) => {
       const el = $(`amp-${ai}`);
       if (!el) return;
-      bindSvgDownloads(el);
+      bindExports(el);
+      const sel = el.querySelector("[data-nalleles]");
+      if (sel) sel.onchange = () => {
+        el.querySelector(".allele-fig-wrap").innerHTML = ngsAlleleFigure(a, +sel.value);
+      };
       const b = el.querySelector("[data-csv]");
       if (b) b.onclick = () => downloadText(`crisprscope_${a.name.replace(/[^\w.-]+/g, "_")}_alleles.csv`, allelesCsv(a));
       const s = el.querySelector("[data-csvpos]");
@@ -1841,11 +2103,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     ${kpi("In-frame", pct(inf), "length a multiple of 3", "var(--if)")}
   </div>`;
     h += `<div class="two">
-    <div class="card"><h3>Outcome of all reads</h3><div class="sub">Window: \xB1${q.window} bp around the cut</div>${donut(parts, pct(eff), "edited")}
+    <div class="card"><div class="card-head"><div><h3>Outcome of all reads</h3><div class="sub">Window: \xB1${q.window} bp around the cut</div></div>${expButtons(`donut-${ai}`, "")}</div>${donut(parts, pct(eff), "edited")}
       <ul class="legend-list">${parts.map((p) => `<li><span class="sw ${p.cls}" style="background:var(--${p.cls.slice(2)})"></span>${p.label}<span class="pct">${pct(100 * p.value / N)}</span></li>`).join("")}</ul></div>
-    <div class="card" id="svg-hist-${ai}"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div><button class="btn small" data-dl="svg-hist-${ai}">SVG</button></div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
+    <div class="card"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div>${expButtons(`hist-${ai}`)}</div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
   </div>`;
-    h += `<div class="card" id="svg-pos-${ai}"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row"><button class="btn small" data-dl="svg-pos-${ai}">SVG</button><button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
+    h += `<div class="card"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row">${expButtons(`pos-${ai}`)}<button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
+    const nm = a.name.replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+    figs.set(`donut-${ai}`, { name: `crisprscope_${nm}_outcome`, make: () => outcomeFigure(parts, N, pct(eff)) });
+    figs.set(`hist-${ai}`, { name: `crisprscope_${nm}_indel_sizes`, make: (W) => indelBars(hist, { min: -maxDel, max: 15, W }) });
+    figs.set(`pos-${ai}`, { name: `crisprscope_${nm}_indel_positions`, make: (W) => positionPlot(q.positions, a.cut, a.guide, { W }) });
+    figs.set(`alleles-${ai}`, { name: `crisprscope_${nm}_alleles`, make: () => ngsAlleleFigure(a, +(document.querySelector(`#amp-${ai} [data-nalleles]`)?.value || 10)) });
+    h += `<div class="card"><div class="card-head"><div><h3>Allele figure</h3><div class="sub">The most common alleles, ready for a paper. Bases are colored, deletions are dashes and insertions are purple bars.</div></div>
+    <div class="tool-row"><label class="mini">Show <select data-nalleles style="width:auto;padding:4px 8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> alleles</label>${expButtons(`alleles-${ai}`)}</div></div>
+    <div class="fig-wrap allele-fig-wrap">${ngsAlleleFigure(a, 10)}</div></div>`;
     const top = q.alleles.slice(0, 25);
     h += `<div class="card"><div class="card-head"><div><h3>Most common alleles</h3><div class="sub">Sequence around the cut. <span class="seq"><b class="bd">-</b></span> deleted base, <span class="seq"><b class="bi">A</b></span> inserted base, <span class="seq cutmark">|</span> cut site.</div></div><button class="btn small" data-csv>Download all alleles (CSV)</button></div>
     <div class="tbl-wrap"><table><thead><tr><th class="num">Reads</th><th class="num">Share</th><th>Type</th><th>Sequence</th><th>Change</th></tr></thead><tbody>
@@ -1854,6 +2124,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     </tbody></table></div></div>`;
     h += "</div>";
     return h;
+  }
+  function outcomeFigure(parts, N, center) {
+    const ring = donut(parts, center, "edited").replace('<svg viewBox="0 0 200 200"', '<svg x="10" y="10" width="200" height="200" viewBox="0 0 200 200"');
+    let leg = "";
+    parts.forEach((p, i) => {
+      const y = 70 + i * 34;
+      leg += `<rect class="${p.cls}" x="240" y="${y - 9}" width="18" height="18" rx="4"/><text class="tick" x="268" y="${y}" dominant-baseline="central">${p.label}</text><text class="val" x="470" y="${y}" text-anchor="end" dominant-baseline="central">${(100 * p.value / N).toFixed(1)}%</text>`;
+    });
+    return `<svg viewBox="0 0 490 220" class="chart" role="img">${ring}${leg}</svg>`;
   }
   function alleleHtml(view, q, a, refRow) {
     if (!view) {
@@ -1903,22 +2182,55 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2e3);
   }
-  function bindSvgDownloads(root) {
-    root.querySelectorAll("[data-dl]").forEach((b) => b.onclick = () => {
-      const svg = document.getElementById(b.dataset.dl)?.querySelector("svg");
-      if (svg) downloadText(`crisprscope_${b.dataset.dl}.svg`, inlineSvg(svg), "image/svg+xml");
+  var figs = /* @__PURE__ */ new Map();
+  function figSettings() {
+    return { widthMm: +$("figWidth").value || 180, dpi: +$("figDpi").value || 300, transparent: $("figTransparent").checked };
+  }
+  function expButtons(id, label = "Export") {
+    return `<span class="exp" title="Save as a publication figure (size and resolution are in Settings)"><span class="exp-l">${label}</span><button data-fig="${id}" data-fmt="svg">SVG</button><button data-fig="${id}" data-fmt="png">PNG</button><button data-fig="${id}" data-fmt="jpg">JPG</button></span>`;
+  }
+  function bindExports(root) {
+    root.querySelectorAll("[data-fig]").forEach((b) => b.onclick = async () => {
+      const f = figs.get(b.dataset.fig);
+      if (!f) return;
+      b.disabled = true;
+      try {
+        await exportFigure(f.name, f.make, b.dataset.fmt, figSettings());
+      } catch (e) {
+        alert("Could not export the figure: " + e.message);
+      } finally {
+        b.disabled = false;
+      }
     });
   }
-  function inlineSvg(svg) {
-    const clone = svg.cloneNode(true);
-    const src = svg.querySelectorAll("*"), dst = clone.querySelectorAll("*");
-    const props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "font-size", "font-weight", "font-family", "opacity"];
-    src.forEach((el, i) => {
-      const cs = getComputedStyle(el);
-      dst[i].setAttribute("style", props.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(";"));
-    });
-    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    return new XMLSerializer().serializeToString(clone);
+  function ngsAlleleFigure(a, n, flank = 20) {
+    const q = a.q, N = q.summary.reads || 1;
+    const wt = q.alleles.find((x) => x.key === "WT");
+    const lo = q.viewStart, c0 = a.cut - lo - flank, c1 = a.cut - lo + flank;
+    const refView = wt ? wt.view : { ref: a.ref.slice(lo, lo + 50), read: a.ref.slice(lo, lo + 50) };
+    const refCols = viewToColumns(refView).slice(Math.max(0, c0), c1);
+    const rows = q.alleles.filter((al) => al.view).slice(0, n).map((al) => ({
+      cols: viewToColumns(al.view).slice(Math.max(0, c0), c1),
+      left: al.type === "Unmodified" ? "Unmodified" : al.desc.replace(/ \(([ACGTN]+)\)/g, " $1"),
+      right: `${(100 * al.count / N).toFixed(2)}%`,
+      right2: al.count.toLocaleString()
+    }));
+    return alleleFigure(refCols, rows, a.cut - lo - Math.max(0, c0), { leftLabel: true, rightHeaders: ["Reads (%)", "Reads"] });
+  }
+  function sangerCloneFigure(R, flank = 20) {
+    const lo = R.cut - flank, hi = R.cut + flank;
+    const rows = [];
+    for (const t of R.traces) {
+      if (t.error || !t.directAln || !(t.clonal || t.isControl)) continue;
+      const al = t.directAln.aln;
+      if (al.refStart > lo || al.refEnd < hi) continue;
+      const v = alleleView(t.directAln.read, R.ref, al, lo, hi);
+      const size2 = t.clonal ? t.clonal.size : 0;
+      rows.push({ cols: viewToColumns(v), left: shortTrace(t.name), right: t.isControl ? "control" : size2 === 0 ? "no indel" : `${size2 > 0 ? "+" : ""}${size2} bp` });
+    }
+    if (!rows.length) return null;
+    const refCols = [...R.ref.slice(lo, hi)].map((r) => ({ r, b: r, ins: "" }));
+    return alleleFigure(refCols, rows, flank, { leftLabel: true, rightHeaders: ["Indel", ""] });
   }
   function loadScript(src) {
     return new Promise((res, rej) => {

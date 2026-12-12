@@ -109,6 +109,14 @@
         </div>
         <label class="check ngs-only hidden"><input type="checkbox" id="setMerge" checked /> Merge overlapping read pairs</label>
         <label class="check"><input type="checkbox" id="setGpu" checked /> Use the graphics card (GPU) when available</label>
+        <div class="set-group">Figure export</div>
+        <div class="grid2">
+          <label class="field compact"><span class="field-label">Figure width</span>
+            <select id="figWidth"><option value="85">1 column (85 mm)</option><option value="120">1.5 columns (120 mm)</option><option value="180" selected>2 columns (180 mm)</option></select></label>
+          <label class="field compact"><span class="field-label">Resolution (PNG, JPG)</span>
+            <select id="figDpi"><option value="300" selected>300 dpi</option><option value="600">600 dpi</option></select></label>
+        </div>
+        <label class="check"><input type="checkbox" id="figTransparent" /> Transparent background (SVG and PNG)</label>
       </details>
 
       <button class="btn primary big" id="runBtn">Analyze</button>

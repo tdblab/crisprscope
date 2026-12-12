@@ -195,3 +195,16 @@ dl { margin: 0; } dt { font-weight: 700; margin-top: 10px; } dd { margin: 2px 0 
 
 .chart.bars { max-width: 420px; }
 .chart.bars .tick { font-size: 15px; } .chart.bars .val { font-size: 15px; }
+
+.exp { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); font-size: 12.5px; }
+.exp .exp-l { padding: 5px 9px; color: var(--ink3); font-weight: 600; }
+.exp .exp-l:empty { display: none; }
+.exp button { font: inherit; font-weight: 700; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--accent); padding: 5px 10px; cursor: pointer; }
+.exp button:hover { background: var(--accent-soft); }
+.exp button:disabled { opacity: .5; cursor: progress; }
+.set-group { margin: 14px 0 8px; font-weight: 700; font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fig-wrap { overflow-x: auto; background: #fff; border-radius: 12px; border: 1px solid var(--line); padding: 10px; }
+.fig-wrap .chart { min-width: 700px; }
+.allele-fig text { font-family: Arial, Helvetica, sans-serif; fill: #000; }
+.allele-fig .fig-base { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 700; }
+.allele-fig .fig-lab { font-size: 14px; } .allele-fig .fig-head { font-size: 13px; font-weight: 700; } .allele-fig .fig-ins { font-size: 11px; font-weight: 700; } .allele-fig .fig-bold { font-weight: 700; }

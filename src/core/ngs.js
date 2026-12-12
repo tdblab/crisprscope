@@ -178,7 +178,7 @@ export function alignmentLooksReal(read, refStr, a) {
 }
 
 /** Build the aligned allele strings over [lo, hi) of the reference. */
-function alleleView(read, refStr, aln, lo, hi) {
+export function alleleView(read, refStr, aln, lo, hi) {
   let rA = '', qA = '';
   let i = 0, j = aln.refStart;
   for (const o of aln.ops) {
