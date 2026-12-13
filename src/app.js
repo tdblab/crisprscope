@@ -61,7 +61,7 @@ function updateRefInfo() {
   else { el.textContent = r.length === 1 ? `1 sequence, ${r[0].seq.length} bp` : `${r.length} sequences: ${r.map((x) => `${x.name} (${x.seq.length} bp)`).join(', ')}`; el.className = 'mini good'; }
   const g = guides(), gi = $('guideInfo');
   if (!g.length) { gi.textContent = ''; return; }
-  const found = g.map((x) => { for (const a of r) { const s = locateGuide(a.seq, x, cutOffset()); if (s) return `${x.slice(0, 8)}... found in ${a.name} (${s.strand} strand, PAM ${s.pam})`; } return `${x.slice(0, 8)}... not found in the reference`; });
+  const found = g.map((x) => { for (const a of r) { const s = locateGuide(a.seq, x, cutOffset()); if (s) return `${x.slice(0, 8)}... found in ${a.name} (${s.strand} strand, PAM ${s.pam}${s.flipped ? ', entered as reverse complement' : ''}${s.pamOk ? '' : ', no NGG PAM'})`; } return `${x.slice(0, 8)}... not found in the reference`; });
   gi.innerHTML = found.map(esc).join('<br>');
   gi.className = found.every((f) => !f.includes('not found')) ? 'mini good' : 'mini bad';
 }
@@ -189,12 +189,12 @@ $('results').dataset.empty = $('results').innerHTML;
 function demoBanner(mode) {
   if (!state.demoNote[mode]) return '';
   return `<div class="note"><strong>Demo data.</strong> ${mode === 'sanger'
-    ? 'Sanger traces from a butterfly (<em>Bicyclus anynana</em>) <em>spalt</em> CRISPR experiment: one PCR product from an injected animal and four TOPO clones. Clone 5 is used as the wild-type control. No guide was entered, so the cut site was found from the clones.'
-    : 'Illumina reads (a subset of read pairs) from a butterfly <em>spalt</em> CRISPR experiment. The run also contains other amplicons, which show up as reads that did not match the reference. No guide was entered, so the cut site was found from the reads.'}</div>`;
+    ? 'Sanger traces from a butterfly (<em>Bicyclus anynana</em>) <em>spalt</em> CRISPR experiment: one PCR product from an injected animal and nine TOPO clones of the target site. Clone 5 is wild type and is used as the control. The guide is entered as its reverse complement, as often happens; CRISPRscope recognizes this from the PAM.'
+    : 'Illumina reads (the first 30,000 read pairs) from a butterfly <em>spalt</em> CRISPR experiment. The run also contains other amplicons, which show up as reads that did not match the reference. The guide is entered as its reverse complement; CRISPRscope recognizes this from the PAM.'}</div>`;
 }
 
 function guideNote(site, candidates, autoText) {
-  if (site) return `<div class="note">Guide <code>${esc(site.guide)}</code> found on the ${site.strand} strand (PAM <code>${esc(site.pam)}</code>). Cut site after reference base ${site.cut}.</div>`;
+  if (site) return `<div class="note">Guide <code>${esc(site.protospacer || site.guide)}</code> found on the ${site.strand} strand (PAM <code>${esc(site.pam)}</code>). Cut site after reference base ${site.cut}.${site.flipped ? ' The guide was entered as its reverse complement; CRISPRscope used the orientation with an NGG PAM.' : ''}${site.pamOk === false ? ' <strong>No NGG PAM next to this guide.</strong> Check the guide sequence or the cut position setting.' : ''}</div>`;
   const list = (candidates || []).slice(0, 4).map((c) => `<div><code>${esc(c.protospacer)}</code> <code>${esc(c.pam)}</code> <span class="mini">${c.strand} strand, cuts after base ${c.cut}</span></div>`).join('');
   return `<div class="note warn"><strong>Cut site found from the data</strong> (${autoText}). ${list ? 'SpCas9 guides that would cut here:' : 'No SpCas9 (NGG) guide matches this spot exactly.'}${list ? `<div class="guides-list">${list}</div>` : ''} Paste your guide on the left to lock the cut site.</div>`;
 }
@@ -323,19 +323,45 @@ function renderNgs(R) {
   R.results.forEach((a, ai) => { h += ampliconSection(a, ai); });
   $('results').innerHTML = h;
   R.results.forEach((a, ai) => {
-    const el = $(`amp-${ai}`); if (!el) return;
-    bindExports(el);
-    const sel = el.querySelector('[data-nalleles]');
-    if (sel) sel.onchange = () => { el.querySelector('.allele-fig-wrap').innerHTML = ngsAlleleFigure(a, +sel.value); };
-    const b = el.querySelector('[data-csv]');
-    if (b) b.onclick = () => downloadText(`crisprscope_${a.name.replace(/[^\w.-]+/g, '_')}_alleles.csv`, allelesCsv(a));
-    const s = el.querySelector('[data-csvpos]');
-    if (s) s.onclick = () => downloadText(`crisprscope_${a.name.replace(/[^\w.-]+/g, '_')}_positions.csv`, positionsCsv(a));
+    if (!a.sites) return;
+    a.sites.forEach((st, si) => {
+      const x = siteView(a, st, si);
+      const el = $(`site-${ai}-${si}`); if (!el) return;
+      bindExports(el);
+      const sel = el.querySelector('[data-nalleles]');
+      if (sel) sel.onchange = () => { el.querySelector('.allele-fig-wrap').innerHTML = ngsAlleleFigure(x, +sel.value); };
+      const b = el.querySelector('[data-csv]');
+      if (b) b.onclick = () => downloadText(`crisprscope_${x.file}_alleles.csv`, allelesCsv(x));
+      const s = el.querySelector('[data-csvpos]');
+      if (s) s.onclick = () => downloadText(`crisprscope_${x.file}_positions.csv`, positionsCsv(x));
+    });
   });
+}
+
+/** One cut site of an amplicon, shaped like a single-site result for the views below. */
+function siteView(a, st, si) {
+  const base = a.name.replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  return { name: a.name, ref: a.ref, q: st.q, cut: st.cut, guide: st.auto ? null : st, candidates: st.candidates, autoCut: !!st.auto, noJoin: st.noJoin,
+    file: a.sites.length > 1 ? `${base}_site${si + 1}` : base, multi: a.sites.length > 1, si };
 }
 
 function ampliconSection(a, ai) {
   if (a.empty) return `<div class="card"><h3>${esc(a.name)}</h3><div class="note warn" style="margin-top:10px">No reads matched this reference. Check that the sequence is the amplicon you sequenced.</div></div>`;
+  let h = `<div id="amp-${ai}" class="results" style="gap:20px">`;
+  h += `<div class="section-title"><h2 style="font-size:20px">${esc(a.name)}</h2><span class="sub">${a.ref.length} bp reference, ${a.reads.toLocaleString()} reads matched, ${a.uniques.toLocaleString()} distinct sequences, aligned on ${esc(a.engine)} in ${a.alignSeconds.toFixed(1)} s</span></div>`;
+  if (a.sites.length > 1) {
+    const B = a.between;
+    h += `<div class="note"><strong>${a.sites.length} cut sites in this amplicon</strong> (${a.sites.map((st) => `after base ${st.cut}`).join(' and ')}). Each site is measured on its own below. Reads that join both cut sites by removing the DNA between them: <strong>${B.joined.toLocaleString()}</strong> of ${B.spanning.toLocaleString()} reads that cover both sites${B.sizes.length ? ` (most common size ${B.sizes[0][0]} bp)` : ''}. Short PCR products are copied more easily than full-length ones, so treat this share as an upper estimate.</div>`;
+  }
+  a.sites.forEach((st, si) => {
+    const x = siteView(a, st, si);
+    if (x.multi) h += `<div class="section-title" style="margin-top:6px"><h2 style="font-size:18px">Cut site ${si + 1}</h2><span class="sub">${st.protospacer ? `guide ${esc(st.protospacer)}` : 'found from the data'}, cut after base ${st.cut}</span></div>`;
+    h += `<div id="site-${ai}-${si}" class="results" style="gap:20px">${siteSection(x, `${ai}-${si}`)}</div>`;
+  });
+  return h + '</div>';
+}
+
+function siteSection(a, id) {
   const q = a.q, S = q.summary, N = S.reads || 1;
   const eff = (100 * S.modified) / N, fs = (100 * S.frameshift) / N, inf = (100 * S.inframe) / N;
   const autoText = a.autoCut ? `the most reads with indels meet after reference base ${a.cut}` : '';
@@ -346,9 +372,11 @@ function ampliconSection(a, ai) {
     { label: 'Frameshift', value: S.frameshift, cls: 'c-fs' },
     { label: 'In-frame', value: S.inframe, cls: 'c-if' },
   ];
-  let h = `<div id="amp-${ai}" class="results" style="gap:20px">`;
-  h += `<div class="section-title"><h2 style="font-size:20px">${esc(a.name)}</h2><span class="sub">${a.ref.length} bp reference, ${a.reads.toLocaleString()} reads matched, ${a.uniques.toLocaleString()} distinct sequences, aligned on ${esc(a.engine)} in ${a.alignSeconds.toFixed(1)} s</span></div>`;
-  h += guideNote(a.guide, a.candidates, autoText);
+  let h = guideNote(a.guide, a.candidates, autoText);
+  if (a.noJoin && a.noJoin.reads) {
+    const J = a.noJoin, n = J.reads || 1;
+    h += `<div class="note">Without the reads that join both cut sites: <strong>${pct((100 * J.modified) / n)}</strong> edited at this site (${pct((100 * J.frameshift) / n)} frameshift, ${pct((100 * J.inframe) / n)} in-frame) among ${num(J.reads)} reads.</div>`;
+  }
   h += `<div class="kpis">
     ${kpi('Reads covering the cut', num(S.reads), `${num(S.notCovering)} did not reach it`, 'var(--accent2)')}
     ${kpi('Editing efficiency', pct(eff), 'reads with an indel at the cut', 'var(--del)')}
@@ -356,19 +384,19 @@ function ampliconSection(a, ai) {
     ${kpi('In-frame', pct(inf), 'length a multiple of 3', 'var(--if)')}
   </div>`;
   h += `<div class="two">
-    <div class="card"><div class="card-head"><div><h3>Outcome of all reads</h3><div class="sub">Window: ±${q.window} bp around the cut</div></div>${expButtons(`donut-${ai}`, '')}</div>${donut(parts, pct(eff), 'edited')}
+    <div class="card"><div class="card-head"><div><h3>Outcome of all reads</h3><div class="sub">Window: ±${q.window} bp around the cut</div></div>${expButtons(`donut-${id}`, '')}</div>${donut(parts, pct(eff), 'edited')}
       <ul class="legend-list">${parts.map((p) => `<li><span class="sw ${p.cls}" style="background:var(--${p.cls.slice(2)})"></span>${p.label}<span class="pct">${pct((100 * p.value) / N)}</span></li>`).join('')}</ul></div>
-    <div class="card"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div>${expButtons(`hist-${ai}`)}</div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
+    <div class="card"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div>${expButtons(`hist-${id}`)}</div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
   </div>`;
-  h += `<div class="card"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row">${expButtons(`pos-${ai}`)}<button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
+  h += `<div class="card"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row">${expButtons(`pos-${id}`)}<button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
   // figures for export
-  const nm = a.name.replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
-  figs.set(`donut-${ai}`, { name: `crisprscope_${nm}_outcome`, make: () => outcomeFigure(parts, N, pct(eff)) });
-  figs.set(`hist-${ai}`, { name: `crisprscope_${nm}_indel_sizes`, make: (W) => indelBars(hist, { min: -maxDel, max: 15, W }) });
-  figs.set(`pos-${ai}`, { name: `crisprscope_${nm}_indel_positions`, make: (W) => positionPlot(q.positions, a.cut, a.guide, { W }) });
-  figs.set(`alleles-${ai}`, { name: `crisprscope_${nm}_alleles`, make: () => ngsAlleleFigure(a, +(document.querySelector(`#amp-${ai} [data-nalleles]`)?.value || 10)) });
+  const nm = a.file;
+  figs.set(`donut-${id}`, { name: `crisprscope_${nm}_outcome`, make: () => outcomeFigure(parts, N, pct(eff)) });
+  figs.set(`hist-${id}`, { name: `crisprscope_${nm}_indel_sizes`, make: (W) => indelBars(hist, { min: -maxDel, max: 15, W }) });
+  figs.set(`pos-${id}`, { name: `crisprscope_${nm}_indel_positions`, make: (W) => positionPlot(q.positions, a.cut, a.guide, { W }) });
+  figs.set(`alleles-${id}`, { name: `crisprscope_${nm}_alleles`, make: () => ngsAlleleFigure(a, +(document.querySelector(`#site-${id} [data-nalleles]`)?.value || 10)) });
   h += `<div class="card"><div class="card-head"><div><h3>Allele figure</h3><div class="sub">The most common alleles, ready for a paper. Bases are colored, deletions are dashes and insertions are purple bars.</div></div>
-    <div class="tool-row"><label class="mini">Show <select data-nalleles style="width:auto;padding:4px 8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> alleles</label>${expButtons(`alleles-${ai}`)}</div></div>
+    <div class="tool-row"><label class="mini">Show <select data-nalleles style="width:auto;padding:4px 8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> alleles</label>${expButtons(`alleles-${id}`)}</div></div>
     <div class="fig-wrap allele-fig-wrap">${ngsAlleleFigure(a, 10)}</div></div>`;
   const top = q.alleles.slice(0, 25);
   h += `<div class="card"><div class="card-head"><div><h3>Most common alleles</h3><div class="sub">Sequence around the cut. <span class="seq"><b class="bd">-</b></span> deleted base, <span class="seq"><b class="bi">A</b></span> inserted base, <span class="seq cutmark">|</span> cut site.</div></div><button class="btn small" data-csv>Download all alleles (CSV)</button></div>
@@ -376,7 +404,6 @@ function ampliconSection(a, ai) {
     <tr><td></td><td></td><td><span class="mini">Reference</span></td><td class="seq">${alleleHtml(q.alleles.find((x) => x.key === 'WT')?.view || null, q, a, true)}</td><td></td></tr>
     ${top.map((al) => `<tr><td class="num">${num(al.count)}</td><td class="num">${pct((100 * al.count) / N, 2)}</td><td><span class="pill ${al.type === 'Unmodified' ? 'wt' : al.type === 'Frameshift' ? 'fs' : 'if'}">${al.type}</span></td><td class="seq">${alleleHtml(al.view, q, a)}</td><td class="mini">${esc(al.desc)}</td></tr>`).join('')}
     </tbody></table></div></div>`;
-  h += '</div>';
   return h;
 }
 
@@ -503,7 +530,7 @@ $('demoBtn').onclick = async () => {
     if (!g[key]) await loadScript(`demo/demo-${key}.js`);
     const d = g[key];
     $('refInput').value = d.reference;
-    $('guideInput').value = '';
+    $('guideInput').value = d.guide || '';
     updateRefInfo();
     if (key === 'sanger') {
       state.sanger = d.files.map((f) => b64File(f.name, f.b64));

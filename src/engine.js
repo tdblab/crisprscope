@@ -3,7 +3,8 @@
 import { GpuAligner } from './gpu/gpu-align.js';
 import { encode, locateGuide, guidesNear } from './core/seq.js';
 import { makeGapOpen, DEFAULT_SCORING } from './core/align.js';
-import { indelProfile, detectCut, quantify } from './core/ngs.js';
+import { indelProfile, detectCut, quantify, betweenSites, joinsSites } from './core/ngs.js';
+import { alignmentEvents } from './core/align.js';
 
 export const compute = { gpu: null, gpuTried: false, threads: Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)), useGpu: true };
 
@@ -48,9 +49,13 @@ function runJob(worker, msg, onProgress) {
 }
 
 /** Align unique reads; returns array of {refStart, refEnd, ops} or null, plus the engine used. */
-export async function alignUniques(seqs, ref, cut, W, scoring, onProgress) {
+// Base band half-width: small, since reads with large indels get a wider band
+// automatically (see placeRead). maxW caps that widening (the largest indel found).
+export const BASE_W = 40;
+export async function alignUniques(seqs, ref, cut, maxW, scoring, onProgress) {
+  const W = BASE_W;
   const workers = getPool();
-  const useGpu = compute.useGpu && compute.gpu && W <= 127;
+  const useGpu = compute.useGpu && compute.gpu;
   const mode = useGpu ? 'fast' : 'all';
   const chunk = Math.ceil(seqs.length / (workers.length * 4)) || 1;
   const parts = [];
@@ -63,7 +68,7 @@ export async function alignUniques(seqs, ref, cut, W, scoring, onProgress) {
   await Promise.all(workers.map(async (w, wi) => {
     while (next < parts.length) {
       const [a, b] = parts[next++];
-      const res = await runJob(w, { ref, cut, scoring, W, seqs: seqs.slice(a, b), mode }, (d) => { progress.set(wi, d); report(); });
+      const res = await runJob(w, { ref, cut, scoring, W, maxW: Math.max(W, maxW), gpuMaxW: 127, seqs: seqs.slice(a, b), mode }, (d) => { progress.set(wi, d); report(); });
       progress.delete(wi);
       for (let i = 0; i < res.length; i++) out[a + i] = res[i];
       doneCount += res.length; report();
@@ -76,7 +81,7 @@ export async function alignUniques(seqs, ref, cut, W, scoring, onProgress) {
     if (need.length) {
       const refCodes = encode(ref);
       const go = makeGapOpen(ref.length, scoring, cut);
-      const reads = need.map((i) => ({ codes: encode(seqs[i]), diag0: out[i].diag }));
+      const reads = need.map((i) => ({ codes: encode(seqs[i]), diag0: out[i].diag, W: out[i].W }));
       let ok = compute.gpu.verified || (await compute.gpu.selfTest(reads, refCodes, go, W, scoring).catch(() => false));
       if (ok) {
         try {
@@ -88,7 +93,7 @@ export async function alignUniques(seqs, ref, cut, W, scoring, onProgress) {
       if (!ok) {
         compute.useGpu = false;
         const sub = need.map((i) => seqs[i]);
-        const res = await alignUniques(sub, ref, cut, W, scoring, onProgress);
+        const res = await alignUniques(sub, ref, cut, maxW, scoring, onProgress);
         need.forEach((i, r) => { out[i] = res.alns[r]; });
         engine = res.engine + ' (GPU check failed)';
       }
@@ -129,31 +134,45 @@ export async function runNGS(r1, r2, amplicons, guides, settings, status) {
     const { seqs, counts } = prep.uniques[a];
     const res = { name: amp.name, ref: amp.seq, reads: prep.stats.perAmp[a], uniques: seqs.length };
     if (!seqs.length) { res.empty = true; results.push(res); continue; }
-    // cut site: from a guide, or detected from the data
-    let site = null;
-    for (const g of guides) { site = locateGuide(amp.seq, g, settings.cutOffset); if (site) break; }
-    let cut;
-    if (site) { cut = site.cut; res.guide = site; }
-    else {
+    const srcs = prep.uniques[a].srcs;
+    // cut sites: every guide found in this amplicon, or one site detected from the data
+    const sites = [];
+    for (const g of guides) {
+      const st = locateGuide(amp.seq, g, settings.cutOffset);
+      if (st && !sites.some((x) => x.cut === st.cut)) sites.push(st);
+    }
+    sites.sort((x, y) => x.cut - y.cut);
+    // widen the largest detectable indel so a deletion joining two cut sites fits
+    let maxW = settings.W;
+    if (sites.length > 1) maxW = Math.max(maxW, Math.ceil((sites[sites.length - 1].cut - sites[0].cut) / 2) + 60);
+    if (!sites.length) {
       status('align', 0, `${amp.name}: finding the cut site`);
       const order = [...seqs.keys()].sort((x, y) => counts[y] - counts[x]).slice(0, 4000);
-      const sub = order.map((i) => seqs[i]);
-      const r0 = await alignUniques(sub, amp.seq, null, settings.W, { ...scoring, cutBonus: 0 });
+      const r0 = await alignUniques(order.map((i) => seqs[i]), amp.seq, null, maxW, { ...scoring, cutBonus: 0 });
       const prof = indelProfile(order.map((i, k) => ({ read: seqs[i], count: counts[i], aln: r0.alns[k] })), amp.seq);
-      cut = detectCut(prof);
-      res.autoCut = true;
-      res.candidates = guidesNear(amp.seq, cut, 3);
+      const cut = detectCut(prof);
+      sites.push({ cut, auto: true, candidates: guidesNear(amp.seq, cut, 3) });
     }
+    const cuts = sites.map((x) => x.cut);
     status('align', 0, `${amp.name}: aligning ${seqs.length.toLocaleString()} unique reads`);
     const ta = performance.now();
-    const { alns, engine } = await alignUniques(seqs, amp.seq, cut, settings.W, scoring,
+    const { alns, engine } = await alignUniques(seqs, amp.seq, cuts, maxW, scoring,
       (d, t, what) => status('align', d / t, `${amp.name}: aligning ${t.toLocaleString()} unique reads (${what})`));
     res.engine = engine;
     res.alignSeconds = (performance.now() - ta) / 1000;
     status('sum', 0.5, 'Summarizing');
-    const rows = seqs.map((s, i) => ({ read: s, count: counts[i], aln: alns[i] }));
-    res.q = quantify(rows, amp.seq, cut, { window: settings.window });
-    res.cut = cut;
+    const rows = seqs.map((s, i) => ({ read: s, count: counts[i], src: srcs[i], aln: alns[i] }));
+    res.sites = sites.map((st) => ({ ...st, q: quantify(rows, amp.seq, st.cut, { window: settings.window, otherCuts: cuts }) }));
+    if (sites.length > 1) {
+      const c1 = cuts[0], c2 = cuts[cuts.length - 1], w = settings.window;
+      res.between = betweenSites(rows, amp.seq, c1, c2, w);
+      // Short PCR products (molecules missing the DNA between the cuts) amplify more
+      // easily, so also measure each site without them.
+      const joined = (r) => r.aln && joinsSites(alignmentEvents(r.read, amp.seq, r.aln).dels, c1, c2);
+      const rest = rows.filter((r) => !joined(r));
+      res.sites.forEach((st) => { const q = quantify(rest, amp.seq, st.cut, { window: settings.window, otherCuts: cuts }); st.noJoin = q.summary; });
+    }
+    res.maxW = maxW;
     results.push(res);
   }
   status('done', 1, 'Done');

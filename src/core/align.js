@@ -15,7 +15,8 @@ export const DEFAULT_SCORING = { match: 5, mismatch: -4, gapOpen: 18, gapExtend:
  */
 export function makeGapOpen(m, scoring, cut) {
   const go = new Int32Array(m + 1).fill(scoring.gapOpen);
-  if (cut != null && cut >= 0 && cut <= m) go[cut] = Math.max(0, scoring.gapOpen - scoring.cutBonus);
+  const cuts = cut == null ? [] : Array.isArray(cut) ? cut : [cut];
+  for (const c of cuts) if (c >= 0 && c <= m) go[c] = Math.max(0, scoring.gapOpen - scoring.cutBonus);
   return go;
 }
 
@@ -25,12 +26,15 @@ export function makeGapOpen(m, scoring, cut) {
  * Returns {tb, bw, score, endK}.
  * tb byte bits: 0-1 H source (0 diag, 1 deletion, 2 insertion, 3 start); bit2 E extends; bit3 F extends.
  */
-export function alignFill(read, ref, go, diag0, W, sc) {
+export function alignFill(read, ref, go, diag0, W, sc, longDel = false) {
   const n = read.length, m = ref.length, bw = 2 * W + 1;
   const dLo = diag0 - W;
   const tb = new Uint8Array((n + 1) * bw);
   let Hp = new Int32Array(bw), Fp = new Int32Array(bw), Hc = new Int32Array(bw), Fc = new Int32Array(bw);
   const ext = sc.gapExtend, ma = sc.match, mm = sc.mismatch;
+  // Reads whose anchors show a large deletion: extending a deletion is free, so a
+  // long deletion costs only its opening penalty (a simple two-piece gap model).
+  const dext = longDel ? 0 : ext;
   // row 0: free start anywhere on the reference
   for (let k = 0; k < bw; k++) {
     const j = k + dLo;
@@ -48,8 +52,8 @@ export function alignFill(read, ref, go, diag0, W, sc) {
       // deletion (horizontal), consumes ref[j-1]
       let e = NEG;
       if (j >= 1 && k >= 1) {
-        const eOpen = Hleft - go[j - 1] - ext;
-        const eExt = Ecur - ext;
+        const eOpen = Hleft - go[j - 1] - dext;
+        const eExt = Ecur - dext;
         if (eExt > eOpen) { e = eExt; t |= 4; } else e = eOpen;
       }
       // insertion (vertical), between ref[j-1] and ref[j]
@@ -152,8 +156,8 @@ export function alignmentEvents(readStr, refStr, aln) {
 }
 
 /** Convenience: full CPU alignment of one read. */
-export function alignRead(readStr, readCodes, refStr, refCodes, go, diag0, W, sc) {
-  const f = alignFill(readCodes, refCodes, go, diag0, W, sc);
+export function alignRead(readStr, readCodes, refStr, refCodes, go, diag0, W, sc, longDel = false) {
+  const f = alignFill(readCodes, refCodes, go, diag0, W, sc, longDel);
   const aln = traceback(f.tb, f.bw, readCodes.length, diag0, W, f.endK);
   if (!aln) return null;
   aln.score = f.score;

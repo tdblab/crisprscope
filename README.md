@@ -2,8 +2,6 @@
 
 **See and measure your CRISPR edits, right in your browser.**
 
-https://tirthadasbanerjee.com/crisprscope/
-
 CRISPRscope finds the insertions and deletions (indels) that CRISPR leaves at a cut site and tells you how common each one is. It works with:
 
 - **Sanger traces** (.ab1): edited PCR products with a mix of alleles, or clean traces from single clones

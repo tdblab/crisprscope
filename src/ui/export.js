@@ -2,7 +2,7 @@
 // physical width and resolution. Exports always use a print style:
 // white background, black Arial text, fixed colors (independent of the dark theme).
 
-const PUB_CSS = `
+export const PUB_CSS = `
   text { font-family: Arial, Helvetica, sans-serif; fill: #000; }
   .grid { stroke: #d9d9d9; stroke-width: 1; }
   .tick { font-size: 15px; fill: #000; }

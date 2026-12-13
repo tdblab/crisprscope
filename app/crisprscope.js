@@ -1,5 +1,5 @@
 /* CRISPRscope. Built from src/ by src/build.mjs; edit the files in src/, not this one. */
-const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\n  var u8 = Uint8Array;\n  var u16 = Uint16Array;\n  var i32 = Int32Array;\n  var fleb = new u8([\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    1,\n    1,\n    1,\n    1,\n    2,\n    2,\n    2,\n    2,\n    3,\n    3,\n    3,\n    3,\n    4,\n    4,\n    4,\n    4,\n    5,\n    5,\n    5,\n    5,\n    0,\n    /* unused */\n    0,\n    0,\n    /* impossible */\n    0\n  ]);\n  var fdeb = new u8([\n    0,\n    0,\n    0,\n    0,\n    1,\n    1,\n    2,\n    2,\n    3,\n    3,\n    4,\n    4,\n    5,\n    5,\n    6,\n    6,\n    7,\n    7,\n    8,\n    8,\n    9,\n    9,\n    10,\n    10,\n    11,\n    11,\n    12,\n    12,\n    13,\n    13,\n    /* unused */\n    0,\n    0\n  ]);\n  var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);\n  var freb = function(eb, start) {\n    var b = new u16(31);\n    for (var i2 = 0; i2 < 31; ++i2) {\n      b[i2] = start += 1 << eb[i2 - 1];\n    }\n    var r = new i32(b[30]);\n    for (var i2 = 1; i2 < 30; ++i2) {\n      for (var j = b[i2]; j < b[i2 + 1]; ++j) {\n        r[j] = j - b[i2] << 5 | i2;\n      }\n    }\n    return { b, r };\n  };\n  var _a = freb(fleb, 2);\n  var fl = _a.b;\n  var revfl = _a.r;\n  fl[28] = 258, revfl[258] = 28;\n  var _b = freb(fdeb, 0);\n  var fd = _b.b;\n  var revfd = _b.r;\n  var rev = new u16(32768);\n  for (i = 0; i < 32768; ++i) {\n    x = (i & 43690) >> 1 | (i & 21845) << 1;\n    x = (x & 52428) >> 2 | (x & 13107) << 2;\n    x = (x & 61680) >> 4 | (x & 3855) << 4;\n    rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;\n  }\n  var x;\n  var i;\n  var hMap = (function(cd, mb, r) {\n    var s = cd.length;\n    var i2 = 0;\n    var l = new u16(mb);\n    for (; i2 < s; ++i2) {\n      if (cd[i2])\n        ++l[cd[i2] - 1];\n    }\n    var le = new u16(mb);\n    for (i2 = 1; i2 < mb; ++i2) {\n      le[i2] = le[i2 - 1] + l[i2 - 1] << 1;\n    }\n    var co;\n    if (r) {\n      co = new u16(1 << mb);\n      var rvb = 15 - mb;\n      for (i2 = 0; i2 < s; ++i2) {\n        if (cd[i2]) {\n          var sv = i2 << 4 | cd[i2];\n          var r_1 = mb - cd[i2];\n          var v = le[cd[i2] - 1]++ << r_1;\n          for (var m = v | (1 << r_1) - 1; v <= m; ++v) {\n            co[rev[v] >> rvb] = sv;\n          }\n        }\n      }\n    } else {\n      co = new u16(s);\n      for (i2 = 0; i2 < s; ++i2) {\n        if (cd[i2]) {\n          co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];\n        }\n      }\n    }\n    return co;\n  });\n  var flt = new u8(288);\n  for (i = 0; i < 144; ++i)\n    flt[i] = 8;\n  var i;\n  for (i = 144; i < 256; ++i)\n    flt[i] = 9;\n  var i;\n  for (i = 256; i < 280; ++i)\n    flt[i] = 7;\n  var i;\n  for (i = 280; i < 288; ++i)\n    flt[i] = 8;\n  var i;\n  var fdt = new u8(32);\n  for (i = 0; i < 32; ++i)\n    fdt[i] = 5;\n  var i;\n  var flrm = /* @__PURE__ */ hMap(flt, 9, 1);\n  var fdrm = /* @__PURE__ */ hMap(fdt, 5, 1);\n  var max = function(a) {\n    var m = a[0];\n    for (var i2 = 1; i2 < a.length; ++i2) {\n      if (a[i2] > m)\n        m = a[i2];\n    }\n    return m;\n  };\n  var bits = function(d, p, m) {\n    var o = p / 8 | 0;\n    return (d[o] | d[o + 1] << 8) >> (p & 7) & m;\n  };\n  var bits16 = function(d, p) {\n    var o = p / 8 | 0;\n    return (d[o] | d[o + 1] << 8 | d[o + 2] << 16) >> (p & 7);\n  };\n  var shft = function(p) {\n    return (p + 7) / 8 | 0;\n  };\n  var slc = function(v, s, e) {\n    if (s == null || s < 0)\n      s = 0;\n    if (e == null || e > v.length)\n      e = v.length;\n    return new u8(v.subarray(s, e));\n  };\n  var ec = [\n    \"unexpected EOF\",\n    \"invalid block type\",\n    \"invalid length/literal\",\n    \"invalid distance\",\n    \"stream finished\",\n    \"no stream handler\",\n    ,\n    // determined by compression function\n    \"no callback\",\n    \"invalid UTF-8 data\",\n    \"invalid extra field\",\n    \"date not in range 1980-2099\",\n    \"filename too long\",\n    \"stream finishing\",\n    \"invalid zip data\",\n    // determined by unknown compression method\n    \"comment too long\"\n  ];\n  var err = function(ind, msg, nt) {\n    var e = new Error(msg || ec[ind]);\n    e.code = ind;\n    if (Error.captureStackTrace)\n      Error.captureStackTrace(e, err);\n    if (!nt)\n      throw e;\n    return e;\n  };\n  var inflt = function(dat, st, buf, dict) {\n    var sl = dat.length, dl = dict ? dict.length : 0, tbts = sl * 8;\n    var noBuf = !buf, fst = st.i;\n    var resize = noBuf || fst != 2;\n    var final = st.f || 0, pos = st.p || 0, bt = st.b || 0, lm = st.l, dm = st.d, lbt = st.m, dbt = st.n;\n    if (!sl || final && !lm)\n      return noBuf ? new u8(0) : buf.subarray(0, st.b || 0);\n    if (noBuf)\n      buf = new u8(sl * 3);\n    var cbuf = function(l2) {\n      var bl = buf.length;\n      if (l2 > bl) {\n        var nbuf = new u8(Math.max(bl * 2, l2));\n        nbuf.set(buf);\n        buf = nbuf;\n      }\n    };\n    do {\n      if (!lm) {\n        final = bits(dat, pos, 1);\n        var type = bits(dat, pos + 1, 3);\n        pos += 3;\n        if (!type) {\n          var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t = s + l;\n          if (t > sl) {\n            if (fst)\n              err(0);\n            break;\n          }\n          if (resize)\n            cbuf(bt + l);\n          buf.set(dat.subarray(s, Math.min(t, s + buf.length - bt)), bt);\n          st.b = bt += l, st.p = pos = t * 8, st.f = final;\n          continue;\n        } else if (type == 1)\n          lm = flrm, dm = fdrm, lbt = 9, dbt = 5;\n        else if (type == 2) {\n          var hLit = bits(dat, pos, 31) + 257, hcLen = bits(dat, pos + 10, 15) + 4;\n          var tl = hLit + bits(dat, pos + 5, 31) + 1;\n          pos += 14;\n          var ldt = new u8(tl);\n          var clt = new u8(19);\n          for (var i2 = 0; i2 < hcLen; ++i2) {\n            clt[clim[i2]] = bits(dat, pos + i2 * 3, 7);\n          }\n          pos += hcLen * 3;\n          var clb = max(clt), clbmsk = (1 << clb) - 1;\n          var clm = hMap(clt, clb, 1);\n          for (var i2 = 0; i2 < tl; ) {\n            var r = clm[bits(dat, pos, clbmsk)];\n            pos += r & 15;\n            var s = r >> 4;\n            if (s < 16) {\n              ldt[i2++] = s;\n            } else {\n              var c = 0, n = 0;\n              if (s == 16)\n                n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i2 - 1];\n              else if (s == 17)\n                n = 3 + bits(dat, pos, 7), pos += 3;\n              else if (s == 18)\n                n = 11 + bits(dat, pos, 127), pos += 7;\n              while (n--)\n                ldt[i2++] = c;\n            }\n          }\n          var lt = ldt.subarray(0, hLit), dt = ldt.subarray(hLit);\n          lbt = max(lt);\n          dbt = max(dt);\n          lm = hMap(lt, lbt, 1);\n          dm = hMap(dt, dbt, 1);\n        } else\n          err(1);\n        if (pos > tbts) {\n          if (fst)\n            err(0);\n          break;\n        }\n      }\n      if (resize)\n        cbuf(bt + 131072);\n      var lms = (1 << lbt) - 1, dms = (1 << dbt) - 1;\n      var lpos = pos;\n      for (; ; lpos = pos) {\n        var c = lm[bits16(dat, pos) & lms], sym = c >> 4;\n        pos += c & 15;\n        if (pos > tbts) {\n          if (fst)\n            err(0);\n          break;\n        }\n        if (!c)\n          err(2);\n        if (sym < 256)\n          buf[bt++] = sym;\n        else if (sym == 256) {\n          lpos = pos, lm = null;\n          break;\n        } else {\n          var add = sym - 254;\n          if (sym > 264) {\n            var i2 = sym - 257, b = fleb[i2];\n            add = bits(dat, pos, (1 << b) - 1) + fl[i2];\n            pos += b;\n          }\n          var d = dm[bits16(dat, pos) & dms], dsym = d >> 4;\n          if (!d)\n            err(3);\n          pos += d & 15;\n          var dt = fd[dsym];\n          if (dsym > 3) {\n            var b = fdeb[dsym];\n            dt += bits16(dat, pos) & (1 << b) - 1, pos += b;\n          }\n          if (pos > tbts) {\n            if (fst)\n              err(0);\n            break;\n          }\n          if (resize)\n            cbuf(bt + 131072);\n          var end = bt + add;\n          if (bt < dt) {\n            var shift = dl - dt, dend = Math.min(dt, end);\n            if (shift + bt < 0)\n              err(3);\n            for (; bt < dend; ++bt)\n              buf[bt] = dict[shift + bt];\n          }\n          for (; bt < end; ++bt)\n            buf[bt] = buf[bt - dt];\n        }\n      }\n      st.l = lm, st.p = lpos, st.b = bt, st.f = final;\n      if (lm)\n        final = 1, st.m = lbt, st.d = dm, st.n = dbt;\n    } while (!final && (resize || bt < buf.length));\n    return bt != buf.length && noBuf ? slc(buf, 0, bt) : buf.subarray(0, bt);\n  };\n  var et = /* @__PURE__ */ new u8(0);\n  var gzs = function(d) {\n    if (d[0] != 31 || d[1] != 139 || d[2] != 8)\n      err(6, \"invalid gzip data\");\n    var flg = d[3];\n    var st = 10;\n    if (flg & 4)\n      st += (d[10] | d[11] << 8) + 2;\n    for (var zs = (flg >> 3 & 1) + (flg >> 4 & 1); zs > 0; zs -= !d[st++])\n      ;\n    return st + (flg & 2);\n  };\n  var Inflate = /* @__PURE__ */ (function() {\n    function Inflate2(opts, cb) {\n      if (typeof opts == \"function\")\n        cb = opts, opts = {};\n      this.ondata = cb;\n      var dict = opts && opts.dictionary && opts.dictionary.subarray(-32768);\n      this.s = { i: 0, b: dict ? dict.length : 0 };\n      this.o = new u8(32768);\n      this.p = new u8(0);\n      if (dict)\n        this.o.set(dict);\n    }\n    Inflate2.prototype.e = function(c) {\n      if (!this.ondata)\n        err(5);\n      if (this.d)\n        err(4);\n      if (!this.p.length)\n        this.p = c;\n      else if (c.length) {\n        var n = new u8(this.p.length + c.length);\n        n.set(this.p), n.set(c, this.p.length), this.p = n;\n      }\n    };\n    Inflate2.prototype.c = function(final) {\n      this.s.i = +(this.d = final || false);\n      var bts = this.s.b;\n      var dt = inflt(this.p, this.s, this.o);\n      this.ondata(slc(dt, bts, this.s.b), this.d);\n      this.o = new u8(dt.buffer, dt.byteOffset);\n      if (this.s.b > 262144) {\n        var w = this.o.subarray(this.s.b - 32768, this.s.b);\n        if (this.o.length > 1048575)\n          this.o = new u8(524288);\n        this.o.set(w), this.s.b = 32768;\n      }\n      this.p = slc(this.p, this.s.p / 8 | 0), this.s.p &= 7;\n    };\n    Inflate2.prototype.push = function(chunk, final) {\n      this.e(chunk), this.c(final);\n    };\n    return Inflate2;\n  })();\n  var Gunzip = /* @__PURE__ */ (function() {\n    function Gunzip2(opts, cb) {\n      this.v = 1;\n      this.r = 0;\n      Inflate.call(this, opts, cb);\n    }\n    Gunzip2.prototype.push = function(chunk, final) {\n      for (; ; ) {\n        Inflate.prototype.e.call(this, chunk);\n        this.r += chunk.length;\n        if (this.v) {\n          var p = this.p.subarray(this.v - 1);\n          var s = p.length > 3 ? gzs(p) : 4;\n          if (s > p.length) {\n            if (!final)\n              return;\n          } else if (this.v > 1 && this.onmember) {\n            this.onmember(this.r - p.length);\n          }\n          this.p = p.subarray(s), this.v = 0;\n        }\n        Inflate.prototype.c.call(this, 0);\n        if (!this.s.f || this.s.l)\n          break;\n        this.v = shft(this.s.p) + 9;\n        this.s = { i: 0 };\n        this.o = new u8(0);\n        chunk = new u8(0);\n      }\n      if (final) {\n        Inflate.prototype.c.call(this, final);\n      }\n    };\n    return Gunzip2;\n  })();\n  var td = typeof TextDecoder != \"undefined\" && /* @__PURE__ */ new TextDecoder();\n  var tds = 0;\n  try {\n    td.decode(et, { stream: true });\n    tds = 1;\n  } catch (e) {\n  }\n\n  // ../crisprscope/src/core/fastq.js\n  async function* textChunks(blob, onBytes) {\n    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());\n    const gz = head[0] === 31 && head[1] === 139;\n    const reader = blob.stream().getReader();\n    const dec = new TextDecoder();\n    let done = 0;\n    if (!gz) {\n      for (; ; ) {\n        const { value, done: end } = await reader.read();\n        if (end) break;\n        done += value.length;\n        onBytes && onBytes(done);\n        yield dec.decode(value, { stream: true });\n      }\n      return;\n    }\n    let queue = [];\n    const g = new Gunzip((chunk) => {\n      queue.push(dec.decode(chunk, { stream: true }));\n    });\n    for (; ; ) {\n      const { value, done: end } = await reader.read();\n      if (end) {\n        g.push(new Uint8Array(0), true);\n        break;\n      }\n      done += value.length;\n      onBytes && onBytes(done);\n      g.push(value, false);\n      if (queue.length) {\n        const q = queue;\n        queue = [];\n        yield q.join(\"\");\n      }\n    }\n    if (queue.length) yield queue.join(\"\");\n  }\n  async function* fastqRecords(blob, onBytes) {\n    let rest = \"\";\n    let lines = [];\n    let fasta = null;\n    let cur = null;\n    for await (const chunk of textChunks(blob, onBytes)) {\n      const text = rest + chunk;\n      const parts = text.split(\"\\n\");\n      rest = parts.pop();\n      for (let l of parts) {\n        if (l.endsWith(\"\\r\")) l = l.slice(0, -1);\n        if (fasta === null) {\n          if (!l) continue;\n          fasta = l[0] === \">\";\n        }\n        if (fasta) {\n          if (l[0] === \">\") {\n            if (cur) yield cur;\n            cur = { seq: \"\", qual: null };\n          } else if (cur) cur.seq += l.trim().toUpperCase();\n          continue;\n        }\n        lines.push(l);\n        if (lines.length === 4) {\n          yield { seq: lines[1].toUpperCase(), qual: lines[3] };\n          lines = [];\n        }\n      }\n    }\n    if (rest) {\n      if (fasta) {\n        if (cur) cur.seq += rest.trim().toUpperCase();\n      } else {\n        lines.push(rest);\n        if (lines.length === 4) yield { seq: lines[1].toUpperCase(), qual: lines[3] };\n      }\n    }\n    if (fasta && cur) yield cur;\n  }\n\n  // ../crisprscope/src/core/seq.js\n  var CODE = new Uint8Array(256).fill(4);\n  for (const [ch, v] of [[\"A\", 0], [\"C\", 1], [\"G\", 2], [\"T\", 3], [\"a\", 0], [\"c\", 1], [\"g\", 2], [\"t\", 3], [\"U\", 3], [\"u\", 3]]) CODE[ch.charCodeAt(0)] = v;\n  var COMP = { A: \"T\", C: \"G\", G: \"C\", T: \"A\", N: \"N\", a: \"t\", c: \"g\", g: \"c\", t: \"a\", n: \"n\" };\n  function revComp(s) {\n    let o = \"\";\n    for (let i2 = s.length - 1; i2 >= 0; i2--) o += COMP[s[i2]] || \"N\";\n    return o;\n  }\n  function kmerIndex(seq, k) {\n    const idx = /* @__PURE__ */ new Map();\n    for (let i2 = 0; i2 + k <= seq.length; i2++) {\n      const km = seq.substr(i2, k);\n      if (km.includes(\"N\")) continue;\n      let a = idx.get(km);\n      if (!a) idx.set(km, a = []);\n      a.push(i2);\n    }\n    return idx;\n  }\n\n  // ../crisprscope/src/core/ngs.js\n  function qualityTrimLength(qual, minQ = 20, win = 5) {\n    if (!qual) return Infinity;\n    const n = qual.length;\n    if (n < win) return n;\n    let sum = 0;\n    for (let i2 = 0; i2 < win; i2++) sum += qual.charCodeAt(i2) - 33;\n    if (sum / win < minQ) return 0;\n    for (let i2 = win; i2 < n; i2++) {\n      sum += qual.charCodeAt(i2) - 33 - (qual.charCodeAt(i2 - win) - 33);\n      if (sum / win < minQ) return i2 - win + 1;\n    }\n    return n;\n  }\n  var ADAPTERS = [\"AGATCGGAAGAGC\", \"CTGTCTCTTATACACATCT\"];\n  function adapterPos(seq) {\n    let p = seq.length;\n    for (const a of ADAPTERS) {\n      const i2 = seq.indexOf(a);\n      if (i2 >= 0 && i2 < p) p = i2;\n    }\n    return p;\n  }\n  function revStr(s) {\n    let o = \"\";\n    for (let i2 = s.length - 1; i2 >= 0; i2--) o += s[i2];\n    return o;\n  }\n  function mergePair(s1, q1, s2, q2, minOverlap = 15, maxMismatchFrac = 0.1) {\n    const r2 = revComp(s2);\n    const rq2 = q2 ? revStr(q2) : null;\n    const a = s1.length, b = r2.length;\n    let bestO = -1, bestScore = -1;\n    const maxO = Math.min(a, b);\n    for (let o = maxO; o >= minOverlap; o--) {\n      let mm = 0;\n      const lim = Math.floor(o * maxMismatchFrac);\n      const off2 = a - o;\n      for (let t = 0; t < o; t++) {\n        if (s1.charCodeAt(off2 + t) !== r2.charCodeAt(t)) {\n          if (++mm > lim) break;\n        }\n      }\n      if (mm <= lim) {\n        const score = o - 4 * mm;\n        if (score > bestScore) {\n          bestScore = score;\n          bestO = o;\n        }\n        if (mm === 0 && o >= 40) break;\n      }\n    }\n    if (bestO < 0) return null;\n    const off = a - bestO;\n    let ov = \"\";\n    for (let t = 0; t < bestO; t++) {\n      const c1 = s1[off + t], c2 = r2[t];\n      if (c1 === c2 || !q1 || !rq2) ov += c1;\n      else ov += q1.charCodeAt(off + t) >= rq2.charCodeAt(t) ? c1 : c2;\n    }\n    return s1.slice(0, off) + ov + r2.slice(bestO);\n  }\n  var AmpliconAssigner = class {\n    constructor(amplicons, k = 12) {\n      this.k = k;\n      this.idx = amplicons.map((a) => ({ f: new Set(kmerIndex(a.seq, k).keys()), r: new Set(kmerIndex(revComp(a.seq), k).keys()) }));\n    }\n    assign(seq) {\n      let best = -1, bestHits = 0, rc = false;\n      const k = this.k;\n      for (let a = 0; a < this.idx.length; a++) {\n        let hf = 0, hr = 0;\n        for (let i2 = 0; i2 + k <= Math.min(seq.length, 160); i2 += 4) {\n          const km = seq.substr(i2, k);\n          if (this.idx[a].f.has(km)) hf++;\n          if (this.idx[a].r.has(km)) hr++;\n        }\n        if (hf > bestHits) {\n          bestHits = hf;\n          best = a;\n          rc = false;\n        }\n        if (hr > bestHits) {\n          bestHits = hr;\n          best = a;\n          rc = true;\n        }\n      }\n      return bestHits >= 4 ? { amp: best, rc } : null;\n    }\n  };\n  async function prepareReads(r1Iter, r2Iter, amplicons, opts, progress) {\n    const { minQ = 20, minLen = 50, merge = true, maxReads = Infinity } = opts || {};\n    const assigner = new AmpliconAssigner(amplicons);\n    const uniques = amplicons.map(() => /* @__PURE__ */ new Map());\n    const stats = { total: 0, tooShort: 0, unassigned: 0, merged: 0, single: 0, perAmp: amplicons.map(() => 0) };\n    const unassignedStarts = /* @__PURE__ */ new Map();\n    const it2 = r2Iter ? r2Iter[Symbol.asyncIterator]() : null;\n    for await (const a of r1Iter) {\n      let b = null;\n      if (it2) {\n        const r2 = await it2.next();\n        if (!r2.done) b = r2.value;\n      }\n      stats.total++;\n      if (stats.total > maxReads) break;\n      if (progress && stats.total % 2e4 === 0) progress(stats.total);\n      const l1 = Math.min(a.seq.length, qualityTrimLength(a.qual, minQ), adapterPos(a.seq));\n      let s1 = a.seq.slice(0, l1), q1 = a.qual ? a.qual.slice(0, l1) : null;\n      let s2 = null, q2 = null;\n      if (b) {\n        const l2 = Math.min(b.seq.length, qualityTrimLength(b.qual, minQ), adapterPos(b.seq));\n        s2 = b.seq.slice(0, l2);\n        q2 = b.qual ? b.qual.slice(0, l2) : null;\n      }\n      let as = s1.length >= 30 ? assigner.assign(s1) : null;\n      let swapped = false;\n      if (!as && s2 && s2.length >= 30) {\n        as = assigner.assign(s2);\n        swapped = true;\n      }\n      if (!as) {\n        if (s1.length < minLen && (!s2 || s2.length < minLen)) {\n          stats.tooShort++;\n          continue;\n        }\n        stats.unassigned++;\n        const key = (s1.length >= 20 ? s1 : a.seq).slice(0, 20);\n        unassignedStarts.set(key, (unassignedStarts.get(key) || 0) + 1);\n        continue;\n      }\n      let f = s1, fq = q1, r = s2, rq = q2;\n      if (swapped) {\n        f = s2;\n        fq = q2;\n        r = s1;\n        rq = q1;\n      }\n      let fwd = !as.rc;\n      if (!fwd) {\n        if (r && r.length >= minLen) {\n          const t = f, tq = fq;\n          f = r;\n          fq = rq;\n          r = t;\n          rq = tq;\n          fwd = true;\n        }\n      }\n      let read = null;\n      if (fwd && r && merge && r.length >= 15) {\n        read = mergePair(f, fq, r, rq);\n        if (read) stats.merged++;\n      }\n      if (!read) {\n        if (fwd && f.length >= minLen) read = f;\n        else if (f.length >= minLen) read = revComp(f);\n        else if (r && r.length >= minLen) read = fwd ? revComp(r) : r;\n        if (read) stats.single++;\n      }\n      if (!read || read.length < minLen) {\n        stats.tooShort++;\n        continue;\n      }\n      stats.perAmp[as.amp]++;\n      const u = uniques[as.amp];\n      u.set(read, (u.get(read) || 0) + 1);\n    }\n    const top = [...unassignedStarts.entries()].sort((x2, y) => y[1] - x2[1]).slice(0, 8);\n    return { uniques: uniques.map((m) => ({ seqs: [...m.keys()], counts: [...m.values()] })), stats, unassignedTop: top };\n  }\n\n  // ../crisprscope/src/workers/prep-worker.js\n  self.onmessage = async (ev) => {\n    const { r1, r2, amplicons, opts } = ev.data;\n    try {\n      let b1 = 0, b2 = 0;\n      const total = r1.size + (r2 ? r2.size : 0);\n      let last = 0;\n      const tick = () => {\n        const now = Date.now();\n        if (now - last > 150) {\n          last = now;\n          self.postMessage({ type: \"progress\", done: b1 + b2, total });\n        }\n      };\n      const it1 = fastqRecords(r1, (b) => {\n        b1 = b;\n        tick();\n      });\n      const it2 = r2 ? fastqRecords(r2, (b) => {\n        b2 = b;\n        tick();\n      }) : null;\n      const res = await prepareReads(it1, it2, amplicons, opts, (n) => self.postMessage({ type: \"reads\", n }));\n      self.postMessage({ type: \"done\", res });\n    } catch (e) {\n      self.postMessage({ type: \"error\", message: e.message || String(e) });\n    }\n  };\n})();\n","align":"(() => {\n  // ../crisprscope/src/core/seq.js\n  var CODE = new Uint8Array(256).fill(4);\n  for (const [ch, v] of [[\"A\", 0], [\"C\", 1], [\"G\", 2], [\"T\", 3], [\"a\", 0], [\"c\", 1], [\"g\", 2], [\"t\", 3], [\"U\", 3], [\"u\", 3]]) CODE[ch.charCodeAt(0)] = v;\n  function encode(s) {\n    const out = new Uint8Array(s.length);\n    for (let i = 0; i < s.length; i++) out[i] = CODE[s.charCodeAt(i)];\n    return out;\n  }\n  function kmerIndex(seq, k) {\n    const idx = /* @__PURE__ */ new Map();\n    for (let i = 0; i + k <= seq.length; i++) {\n      const km = seq.substr(i, k);\n      if (km.includes(\"N\")) continue;\n      let a = idx.get(km);\n      if (!a) idx.set(km, a = []);\n      a.push(i);\n    }\n    return idx;\n  }\n  function estimateDiagonal(read, index, k, step = 3) {\n    const offs = [];\n    for (let i = 0; i + k <= read.length; i += step) {\n      const p = index.get(read.substr(i, k));\n      if (p && p.length === 1) offs.push(p[0] - i);\n    }\n    if (!offs.length) return null;\n    offs.sort((a, b) => a - b);\n    return { hits: offs.length, diag: offs[offs.length >> 1] };\n  }\n\n  // ../crisprscope/src/core/align.js\n  var NEG = -1e8;\n  function makeGapOpen(m, scoring, cut) {\n    const go = new Int32Array(m + 1).fill(scoring.gapOpen);\n    if (cut != null && cut >= 0 && cut <= m) go[cut] = Math.max(0, scoring.gapOpen - scoring.cutBonus);\n    return go;\n  }\n  function alignFill(read, ref, go, diag0, W, sc) {\n    const n = read.length, m = ref.length, bw = 2 * W + 1;\n    const dLo = diag0 - W;\n    const tb = new Uint8Array((n + 1) * bw);\n    let Hp = new Int32Array(bw), Fp = new Int32Array(bw), Hc = new Int32Array(bw), Fc = new Int32Array(bw);\n    const ext = sc.gapExtend, ma = sc.match, mm = sc.mismatch;\n    for (let k = 0; k < bw; k++) {\n      const j = k + dLo;\n      if (j >= 0 && j <= m) {\n        Hp[k] = 0;\n        tb[k] = 3;\n      } else Hp[k] = NEG;\n      Fp[k] = NEG;\n    }\n    for (let i = 1; i <= n; i++) {\n      const rb = read[i - 1];\n      let Ecur = NEG, Hleft = NEG;\n      const row = i * bw;\n      for (let k = 0; k < bw; k++) {\n        const j = i + k + dLo;\n        if (j < 0 || j > m) {\n          Hc[k] = NEG;\n          Fc[k] = NEG;\n          Hleft = NEG;\n          Ecur = NEG;\n          continue;\n        }\n        let t = 0;\n        let e = NEG;\n        if (j >= 1 && k >= 1) {\n          const eOpen = Hleft - go[j - 1] - ext;\n          const eExt = Ecur - ext;\n          if (eExt > eOpen) {\n            e = eExt;\n            t |= 4;\n          } else e = eOpen;\n        }\n        let f = NEG;\n        if (k + 1 < bw) {\n          const fOpen = Hp[k + 1] - go[j] - ext;\n          const fExt = Fp[k + 1] - ext;\n          if (fExt > fOpen) {\n            f = fExt;\n            t |= 8;\n          } else f = fOpen;\n        }\n        let h = NEG, src = 0;\n        if (j >= 1) {\n          const hd = Hp[k];\n          if (hd > NEG) h = hd + (rb === 4 || ref[j - 1] === 4 ? -1 : rb === ref[j - 1] ? ma : mm);\n        }\n        if (e > h) {\n          h = e;\n          src = 1;\n        }\n        if (f > h) {\n          h = f;\n          src = 2;\n        }\n        if (h < NEG) h = NEG;\n        if (e < NEG) e = NEG;\n        if (f < NEG) f = NEG;\n        Hc[k] = h;\n        Fc[k] = f;\n        Ecur = e;\n        Hleft = h;\n        tb[row + k] = t | src;\n      }\n      let tmp = Hp;\n      Hp = Hc;\n      Hc = tmp;\n      tmp = Fp;\n      Fp = Fc;\n      Fc = tmp;\n    }\n    let best = NEG, endK = -1;\n    for (let k = 0; k < bw; k++) {\n      const j = n + k + dLo;\n      if (j < 0 || j > m) continue;\n      if (Hp[k] > best) {\n        best = Hp[k];\n        endK = k;\n      }\n    }\n    return { tb, bw, score: best, endK };\n  }\n  function traceback(tb, bw, n, diag0, W, endK) {\n    if (endK < 0) return null;\n    const dLo = diag0 - W;\n    let i = n, k = endK, state = 0;\n    const ops = [];\n    let guard = 0;\n    while (i > 0 || state !== 0) {\n      if (guard++ > 1e5) return null;\n      const t = tb[i * bw + k];\n      if (state === 0) {\n        const src = t & 3;\n        if (src === 3) break;\n        if (src === 0) {\n          ops.push(\"M\");\n          i--;\n          continue;\n        }\n        state = src;\n        continue;\n      }\n      if (state === 1) {\n        ops.push(\"D\");\n        state = t & 4 ? 1 : 0;\n        k--;\n        continue;\n      }\n      ops.push(\"I\");\n      state = t & 8 ? 2 : 0;\n      i--;\n      k++;\n    }\n    const refEnd = n + endK + dLo;\n    ops.reverse();\n    let refLen = 0;\n    for (const o of ops) if (o !== \"I\") refLen++;\n    return { refStart: refEnd - refLen, refEnd, ops: ops.join(\"\") };\n  }\n  function ungappedAlign(readCodes, refCodes, diag0) {\n    const n = readCodes.length, m = refCodes.length;\n    if (diag0 < 0 || diag0 + n > m) return null;\n    const lim = Math.max(3, Math.floor(n * 0.02));\n    let mm = 0;\n    for (let i = 0; i < n; i++) {\n      const a = readCodes[i], b = refCodes[diag0 + i];\n      if (a !== b && a !== 4) {\n        if (++mm > lim) return null;\n      }\n    }\n    return { refStart: diag0, refEnd: diag0 + n, ops: \"M\".repeat(n), score: 0, fast: true };\n  }\n\n  // ../crisprscope/src/workers/align-worker.js\n  var cache = { ref: null };\n  self.onmessage = (ev) => {\n    const { id, ref, cut, scoring, W, seqs, mode } = ev.data;\n    if (cache.ref !== ref) cache = { ref, codes: encode(ref), idx: kmerIndex(ref, 10) };\n    const go = makeGapOpen(ref.length, scoring, cut);\n    const out = new Array(seqs.length);\n    for (let i = 0; i < seqs.length; i++) {\n      const s = seqs[i];\n      const d = estimateDiagonal(s, cache.idx, 10);\n      if (!d || d.hits < 3) {\n        out[i] = null;\n        continue;\n      }\n      const c = encode(s);\n      const fast = ungappedAlign(c, cache.codes, d.diag);\n      if (fast) {\n        out[i] = { refStart: fast.refStart, refEnd: fast.refEnd, ops: fast.ops };\n        continue;\n      }\n      if (mode === \"fast\") {\n        out[i] = { need: true, diag: d.diag };\n        continue;\n      }\n      const f = alignFill(c, cache.codes, go, d.diag, W, scoring);\n      const a = traceback(f.tb, f.bw, c.length, d.diag, W, f.endK);\n      out[i] = a ? { refStart: a.refStart, refEnd: a.refEnd, ops: a.ops } : null;\n      if ((i & 255) === 0) self.postMessage({ id, type: \"progress\", done: i });\n    }\n    self.postMessage({ id, type: \"done\", out });\n  };\n})();\n"};
+const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\n  var u8 = Uint8Array;\n  var u16 = Uint16Array;\n  var i32 = Int32Array;\n  var fleb = new u8([\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    1,\n    1,\n    1,\n    1,\n    2,\n    2,\n    2,\n    2,\n    3,\n    3,\n    3,\n    3,\n    4,\n    4,\n    4,\n    4,\n    5,\n    5,\n    5,\n    5,\n    0,\n    /* unused */\n    0,\n    0,\n    /* impossible */\n    0\n  ]);\n  var fdeb = new u8([\n    0,\n    0,\n    0,\n    0,\n    1,\n    1,\n    2,\n    2,\n    3,\n    3,\n    4,\n    4,\n    5,\n    5,\n    6,\n    6,\n    7,\n    7,\n    8,\n    8,\n    9,\n    9,\n    10,\n    10,\n    11,\n    11,\n    12,\n    12,\n    13,\n    13,\n    /* unused */\n    0,\n    0\n  ]);\n  var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);\n  var freb = function(eb, start) {\n    var b = new u16(31);\n    for (var i2 = 0; i2 < 31; ++i2) {\n      b[i2] = start += 1 << eb[i2 - 1];\n    }\n    var r = new i32(b[30]);\n    for (var i2 = 1; i2 < 30; ++i2) {\n      for (var j = b[i2]; j < b[i2 + 1]; ++j) {\n        r[j] = j - b[i2] << 5 | i2;\n      }\n    }\n    return { b, r };\n  };\n  var _a = freb(fleb, 2);\n  var fl = _a.b;\n  var revfl = _a.r;\n  fl[28] = 258, revfl[258] = 28;\n  var _b = freb(fdeb, 0);\n  var fd = _b.b;\n  var revfd = _b.r;\n  var rev = new u16(32768);\n  for (i = 0; i < 32768; ++i) {\n    x = (i & 43690) >> 1 | (i & 21845) << 1;\n    x = (x & 52428) >> 2 | (x & 13107) << 2;\n    x = (x & 61680) >> 4 | (x & 3855) << 4;\n    rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;\n  }\n  var x;\n  var i;\n  var hMap = (function(cd, mb, r) {\n    var s = cd.length;\n    var i2 = 0;\n    var l = new u16(mb);\n    for (; i2 < s; ++i2) {\n      if (cd[i2])\n        ++l[cd[i2] - 1];\n    }\n    var le = new u16(mb);\n    for (i2 = 1; i2 < mb; ++i2) {\n      le[i2] = le[i2 - 1] + l[i2 - 1] << 1;\n    }\n    var co;\n    if (r) {\n      co = new u16(1 << mb);\n      var rvb = 15 - mb;\n      for (i2 = 0; i2 < s; ++i2) {\n        if (cd[i2]) {\n          var sv = i2 << 4 | cd[i2];\n          var r_1 = mb - cd[i2];\n          var v = le[cd[i2] - 1]++ << r_1;\n          for (var m = v | (1 << r_1) - 1; v <= m; ++v) {\n            co[rev[v] >> rvb] = sv;\n          }\n        }\n      }\n    } else {\n      co = new u16(s);\n      for (i2 = 0; i2 < s; ++i2) {\n        if (cd[i2]) {\n          co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];\n        }\n      }\n    }\n    return co;\n  });\n  var flt = new u8(288);\n  for (i = 0; i < 144; ++i)\n    flt[i] = 8;\n  var i;\n  for (i = 144; i < 256; ++i)\n    flt[i] = 9;\n  var i;\n  for (i = 256; i < 280; ++i)\n    flt[i] = 7;\n  var i;\n  for (i = 280; i < 288; ++i)\n    flt[i] = 8;\n  var i;\n  var fdt = new u8(32);\n  for (i = 0; i < 32; ++i)\n    fdt[i] = 5;\n  var i;\n  var flrm = /* @__PURE__ */ hMap(flt, 9, 1);\n  var fdrm = /* @__PURE__ */ hMap(fdt, 5, 1);\n  var max = function(a) {\n    var m = a[0];\n    for (var i2 = 1; i2 < a.length; ++i2) {\n      if (a[i2] > m)\n        m = a[i2];\n    }\n    return m;\n  };\n  var bits = function(d, p, m) {\n    var o = p / 8 | 0;\n    return (d[o] | d[o + 1] << 8) >> (p & 7) & m;\n  };\n  var bits16 = function(d, p) {\n    var o = p / 8 | 0;\n    return (d[o] | d[o + 1] << 8 | d[o + 2] << 16) >> (p & 7);\n  };\n  var shft = function(p) {\n    return (p + 7) / 8 | 0;\n  };\n  var slc = function(v, s, e) {\n    if (s == null || s < 0)\n      s = 0;\n    if (e == null || e > v.length)\n      e = v.length;\n    return new u8(v.subarray(s, e));\n  };\n  var ec = [\n    \"unexpected EOF\",\n    \"invalid block type\",\n    \"invalid length/literal\",\n    \"invalid distance\",\n    \"stream finished\",\n    \"no stream handler\",\n    ,\n    // determined by compression function\n    \"no callback\",\n    \"invalid UTF-8 data\",\n    \"invalid extra field\",\n    \"date not in range 1980-2099\",\n    \"filename too long\",\n    \"stream finishing\",\n    \"invalid zip data\",\n    // determined by unknown compression method\n    \"comment too long\"\n  ];\n  var err = function(ind, msg, nt) {\n    var e = new Error(msg || ec[ind]);\n    e.code = ind;\n    if (Error.captureStackTrace)\n      Error.captureStackTrace(e, err);\n    if (!nt)\n      throw e;\n    return e;\n  };\n  var inflt = function(dat, st, buf, dict) {\n    var sl = dat.length, dl = dict ? dict.length : 0, tbts = sl * 8;\n    var noBuf = !buf, fst = st.i;\n    var resize = noBuf || fst != 2;\n    var final = st.f || 0, pos = st.p || 0, bt = st.b || 0, lm = st.l, dm = st.d, lbt = st.m, dbt = st.n;\n    if (!sl || final && !lm)\n      return noBuf ? new u8(0) : buf.subarray(0, st.b || 0);\n    if (noBuf)\n      buf = new u8(sl * 3);\n    var cbuf = function(l2) {\n      var bl = buf.length;\n      if (l2 > bl) {\n        var nbuf = new u8(Math.max(bl * 2, l2));\n        nbuf.set(buf);\n        buf = nbuf;\n      }\n    };\n    do {\n      if (!lm) {\n        final = bits(dat, pos, 1);\n        var type = bits(dat, pos + 1, 3);\n        pos += 3;\n        if (!type) {\n          var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t = s + l;\n          if (t > sl) {\n            if (fst)\n              err(0);\n            break;\n          }\n          if (resize)\n            cbuf(bt + l);\n          buf.set(dat.subarray(s, Math.min(t, s + buf.length - bt)), bt);\n          st.b = bt += l, st.p = pos = t * 8, st.f = final;\n          continue;\n        } else if (type == 1)\n          lm = flrm, dm = fdrm, lbt = 9, dbt = 5;\n        else if (type == 2) {\n          var hLit = bits(dat, pos, 31) + 257, hcLen = bits(dat, pos + 10, 15) + 4;\n          var tl = hLit + bits(dat, pos + 5, 31) + 1;\n          pos += 14;\n          var ldt = new u8(tl);\n          var clt = new u8(19);\n          for (var i2 = 0; i2 < hcLen; ++i2) {\n            clt[clim[i2]] = bits(dat, pos + i2 * 3, 7);\n          }\n          pos += hcLen * 3;\n          var clb = max(clt), clbmsk = (1 << clb) - 1;\n          var clm = hMap(clt, clb, 1);\n          for (var i2 = 0; i2 < tl; ) {\n            var r = clm[bits(dat, pos, clbmsk)];\n            pos += r & 15;\n            var s = r >> 4;\n            if (s < 16) {\n              ldt[i2++] = s;\n            } else {\n              var c = 0, n = 0;\n              if (s == 16)\n                n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i2 - 1];\n              else if (s == 17)\n                n = 3 + bits(dat, pos, 7), pos += 3;\n              else if (s == 18)\n                n = 11 + bits(dat, pos, 127), pos += 7;\n              while (n--)\n                ldt[i2++] = c;\n            }\n          }\n          var lt = ldt.subarray(0, hLit), dt = ldt.subarray(hLit);\n          lbt = max(lt);\n          dbt = max(dt);\n          lm = hMap(lt, lbt, 1);\n          dm = hMap(dt, dbt, 1);\n        } else\n          err(1);\n        if (pos > tbts) {\n          if (fst)\n            err(0);\n          break;\n        }\n      }\n      if (resize)\n        cbuf(bt + 131072);\n      var lms = (1 << lbt) - 1, dms = (1 << dbt) - 1;\n      var lpos = pos;\n      for (; ; lpos = pos) {\n        var c = lm[bits16(dat, pos) & lms], sym = c >> 4;\n        pos += c & 15;\n        if (pos > tbts) {\n          if (fst)\n            err(0);\n          break;\n        }\n        if (!c)\n          err(2);\n        if (sym < 256)\n          buf[bt++] = sym;\n        else if (sym == 256) {\n          lpos = pos, lm = null;\n          break;\n        } else {\n          var add = sym - 254;\n          if (sym > 264) {\n            var i2 = sym - 257, b = fleb[i2];\n            add = bits(dat, pos, (1 << b) - 1) + fl[i2];\n            pos += b;\n          }\n          var d = dm[bits16(dat, pos) & dms], dsym = d >> 4;\n          if (!d)\n            err(3);\n          pos += d & 15;\n          var dt = fd[dsym];\n          if (dsym > 3) {\n            var b = fdeb[dsym];\n            dt += bits16(dat, pos) & (1 << b) - 1, pos += b;\n          }\n          if (pos > tbts) {\n            if (fst)\n              err(0);\n            break;\n          }\n          if (resize)\n            cbuf(bt + 131072);\n          var end = bt + add;\n          if (bt < dt) {\n            var shift = dl - dt, dend = Math.min(dt, end);\n            if (shift + bt < 0)\n              err(3);\n            for (; bt < dend; ++bt)\n              buf[bt] = dict[shift + bt];\n          }\n          for (; bt < end; ++bt)\n            buf[bt] = buf[bt - dt];\n        }\n      }\n      st.l = lm, st.p = lpos, st.b = bt, st.f = final;\n      if (lm)\n        final = 1, st.m = lbt, st.d = dm, st.n = dbt;\n    } while (!final && (resize || bt < buf.length));\n    return bt != buf.length && noBuf ? slc(buf, 0, bt) : buf.subarray(0, bt);\n  };\n  var et = /* @__PURE__ */ new u8(0);\n  var gzs = function(d) {\n    if (d[0] != 31 || d[1] != 139 || d[2] != 8)\n      err(6, \"invalid gzip data\");\n    var flg = d[3];\n    var st = 10;\n    if (flg & 4)\n      st += (d[10] | d[11] << 8) + 2;\n    for (var zs = (flg >> 3 & 1) + (flg >> 4 & 1); zs > 0; zs -= !d[st++])\n      ;\n    return st + (flg & 2);\n  };\n  var Inflate = /* @__PURE__ */ (function() {\n    function Inflate2(opts, cb) {\n      if (typeof opts == \"function\")\n        cb = opts, opts = {};\n      this.ondata = cb;\n      var dict = opts && opts.dictionary && opts.dictionary.subarray(-32768);\n      this.s = { i: 0, b: dict ? dict.length : 0 };\n      this.o = new u8(32768);\n      this.p = new u8(0);\n      if (dict)\n        this.o.set(dict);\n    }\n    Inflate2.prototype.e = function(c) {\n      if (!this.ondata)\n        err(5);\n      if (this.d)\n        err(4);\n      if (!this.p.length)\n        this.p = c;\n      else if (c.length) {\n        var n = new u8(this.p.length + c.length);\n        n.set(this.p), n.set(c, this.p.length), this.p = n;\n      }\n    };\n    Inflate2.prototype.c = function(final) {\n      this.s.i = +(this.d = final || false);\n      var bts = this.s.b;\n      var dt = inflt(this.p, this.s, this.o);\n      this.ondata(slc(dt, bts, this.s.b), this.d);\n      this.o = new u8(dt.buffer, dt.byteOffset);\n      if (this.s.b > 262144) {\n        var w = this.o.subarray(this.s.b - 32768, this.s.b);\n        if (this.o.length > 1048575)\n          this.o = new u8(524288);\n        this.o.set(w), this.s.b = 32768;\n      }\n      this.p = slc(this.p, this.s.p / 8 | 0), this.s.p &= 7;\n    };\n    Inflate2.prototype.push = function(chunk, final) {\n      this.e(chunk), this.c(final);\n    };\n    return Inflate2;\n  })();\n  var Gunzip = /* @__PURE__ */ (function() {\n    function Gunzip2(opts, cb) {\n      this.v = 1;\n      this.r = 0;\n      Inflate.call(this, opts, cb);\n    }\n    Gunzip2.prototype.push = function(chunk, final) {\n      for (; ; ) {\n        Inflate.prototype.e.call(this, chunk);\n        this.r += chunk.length;\n        if (this.v) {\n          var p = this.p.subarray(this.v - 1);\n          var s = p.length > 3 ? gzs(p) : 4;\n          if (s > p.length) {\n            if (!final)\n              return;\n          } else if (this.v > 1 && this.onmember) {\n            this.onmember(this.r - p.length);\n          }\n          this.p = p.subarray(s), this.v = 0;\n        }\n        Inflate.prototype.c.call(this, 0);\n        if (!this.s.f || this.s.l)\n          break;\n        this.v = shft(this.s.p) + 9;\n        this.s = { i: 0 };\n        this.o = new u8(0);\n        chunk = new u8(0);\n      }\n      if (final) {\n        Inflate.prototype.c.call(this, final);\n      }\n    };\n    return Gunzip2;\n  })();\n  var td = typeof TextDecoder != \"undefined\" && /* @__PURE__ */ new TextDecoder();\n  var tds = 0;\n  try {\n    td.decode(et, { stream: true });\n    tds = 1;\n  } catch (e) {\n  }\n\n  // ../crisprscope/src/core/fastq.js\n  async function* textChunks(blob, onBytes) {\n    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());\n    const gz = head[0] === 31 && head[1] === 139;\n    const reader = blob.stream().getReader();\n    const dec = new TextDecoder();\n    let done = 0;\n    if (!gz) {\n      for (; ; ) {\n        const { value, done: end } = await reader.read();\n        if (end) break;\n        done += value.length;\n        onBytes && onBytes(done);\n        yield dec.decode(value, { stream: true });\n      }\n      return;\n    }\n    let queue = [];\n    const g = new Gunzip((chunk) => {\n      queue.push(dec.decode(chunk, { stream: true }));\n    });\n    for (; ; ) {\n      const { value, done: end } = await reader.read();\n      if (end) {\n        g.push(new Uint8Array(0), true);\n        break;\n      }\n      done += value.length;\n      onBytes && onBytes(done);\n      g.push(value, false);\n      if (queue.length) {\n        const q = queue;\n        queue = [];\n        yield q.join(\"\");\n      }\n    }\n    if (queue.length) yield queue.join(\"\");\n  }\n  async function* fastqRecords(blob, onBytes) {\n    let rest = \"\";\n    let lines = [];\n    let fasta = null;\n    let cur = null;\n    for await (const chunk of textChunks(blob, onBytes)) {\n      const text = rest + chunk;\n      const parts = text.split(\"\\n\");\n      rest = parts.pop();\n      for (let l of parts) {\n        if (l.endsWith(\"\\r\")) l = l.slice(0, -1);\n        if (fasta === null) {\n          if (!l) continue;\n          fasta = l[0] === \">\";\n        }\n        if (fasta) {\n          if (l[0] === \">\") {\n            if (cur) yield cur;\n            cur = { seq: \"\", qual: null };\n          } else if (cur) cur.seq += l.trim().toUpperCase();\n          continue;\n        }\n        lines.push(l);\n        if (lines.length === 4) {\n          yield { seq: lines[1].toUpperCase(), qual: lines[3] };\n          lines = [];\n        }\n      }\n    }\n    if (rest) {\n      if (fasta) {\n        if (cur) cur.seq += rest.trim().toUpperCase();\n      } else {\n        lines.push(rest);\n        if (lines.length === 4) yield { seq: lines[1].toUpperCase(), qual: lines[3] };\n      }\n    }\n    if (fasta && cur) yield cur;\n  }\n\n  // ../crisprscope/src/core/seq.js\n  var CODE = new Uint8Array(256).fill(4);\n  for (const [ch, v] of [[\"A\", 0], [\"C\", 1], [\"G\", 2], [\"T\", 3], [\"a\", 0], [\"c\", 1], [\"g\", 2], [\"t\", 3], [\"U\", 3], [\"u\", 3]]) CODE[ch.charCodeAt(0)] = v;\n  var COMP = { A: \"T\", C: \"G\", G: \"C\", T: \"A\", N: \"N\", a: \"t\", c: \"g\", g: \"c\", t: \"a\", n: \"n\" };\n  function revComp(s) {\n    let o = \"\";\n    for (let i2 = s.length - 1; i2 >= 0; i2--) o += COMP[s[i2]] || \"N\";\n    return o;\n  }\n  function kmerIndex(seq, k) {\n    const idx = /* @__PURE__ */ new Map();\n    for (let i2 = 0; i2 + k <= seq.length; i2++) {\n      const km = seq.substr(i2, k);\n      if (km.includes(\"N\")) continue;\n      let a = idx.get(km);\n      if (!a) idx.set(km, a = []);\n      a.push(i2);\n    }\n    return idx;\n  }\n\n  // ../crisprscope/src/core/ngs.js\n  function qualityTrimLength(qual, minQ = 20, win = 5) {\n    if (!qual) return Infinity;\n    const n = qual.length;\n    if (n < win) return n;\n    let sum = 0;\n    for (let i2 = 0; i2 < win; i2++) sum += qual.charCodeAt(i2) - 33;\n    if (sum / win < minQ) return 0;\n    for (let i2 = win; i2 < n; i2++) {\n      sum += qual.charCodeAt(i2) - 33 - (qual.charCodeAt(i2 - win) - 33);\n      if (sum / win < minQ) return i2 - win + 1;\n    }\n    return n;\n  }\n  var ADAPTERS = [\"AGATCGGAAGAGC\", \"CTGTCTCTTATACACATCT\"];\n  function adapterPos(seq) {\n    let p = seq.length;\n    for (const a of ADAPTERS) {\n      const i2 = seq.indexOf(a);\n      if (i2 >= 0 && i2 < p) p = i2;\n    }\n    return p;\n  }\n  function revStr(s) {\n    let o = \"\";\n    for (let i2 = s.length - 1; i2 >= 0; i2--) o += s[i2];\n    return o;\n  }\n  function mergePair(s1, q1, s2, q2, minOverlap = 20, maxMismatchFrac = 0.05) {\n    const r2 = revComp(s2);\n    const rq2 = q2 ? revStr(q2) : null;\n    const a = s1.length, b = r2.length;\n    let bestO = -1, bestScore = -1;\n    const maxO = Math.min(a, b);\n    for (let o = maxO; o >= minOverlap; o--) {\n      let mm = 0;\n      const lim = Math.floor(o * maxMismatchFrac);\n      const off2 = a - o;\n      for (let t = 0; t < o; t++) {\n        if (s1.charCodeAt(off2 + t) !== r2.charCodeAt(t)) {\n          if (++mm > lim) break;\n        }\n      }\n      if (mm <= lim) {\n        const score = o - 4 * mm;\n        if (score > bestScore) {\n          bestScore = score;\n          bestO = o;\n        }\n        if (mm === 0 && o >= 40) break;\n      }\n    }\n    if (bestO < 0) return null;\n    const off = a - bestO;\n    let ov = \"\";\n    for (let t = 0; t < bestO; t++) {\n      const c1 = s1[off + t], c2 = r2[t];\n      if (c1 === c2 || !q1 || !rq2) ov += c1;\n      else ov += q1.charCodeAt(off + t) >= rq2.charCodeAt(t) ? c1 : c2;\n    }\n    return s1.slice(0, off) + ov + r2.slice(bestO);\n  }\n  var AmpliconAssigner = class {\n    constructor(amplicons, k = 12) {\n      this.k = k;\n      this.idx = amplicons.map((a) => ({ f: new Set(kmerIndex(a.seq, k).keys()), r: new Set(kmerIndex(revComp(a.seq), k).keys()) }));\n    }\n    assign(seq) {\n      let best = -1, bestHits = 0, rc = false;\n      const k = this.k;\n      for (let a = 0; a < this.idx.length; a++) {\n        let hf = 0, hr = 0;\n        for (let i2 = 0; i2 + k <= Math.min(seq.length, 160); i2 += 4) {\n          const km = seq.substr(i2, k);\n          if (this.idx[a].f.has(km)) hf++;\n          if (this.idx[a].r.has(km)) hr++;\n        }\n        if (hf > bestHits) {\n          bestHits = hf;\n          best = a;\n          rc = false;\n        }\n        if (hr > bestHits) {\n          bestHits = hr;\n          best = a;\n          rc = true;\n        }\n      }\n      return bestHits >= 4 ? { amp: best, rc } : null;\n    }\n  };\n  async function prepareReads(r1Iter, r2Iter, amplicons, opts, progress) {\n    const { minQ = 20, minLen = 50, merge = true, maxReads = Infinity } = opts || {};\n    const assigner = new AmpliconAssigner(amplicons);\n    const uniques = amplicons.map(() => /* @__PURE__ */ new Map());\n    const stats = { total: 0, tooShort: 0, unassigned: 0, merged: 0, single: 0, perAmp: amplicons.map(() => 0) };\n    const unassignedStarts = /* @__PURE__ */ new Map();\n    const it2 = r2Iter ? r2Iter[Symbol.asyncIterator]() : null;\n    for await (const a of r1Iter) {\n      let b = null;\n      if (it2) {\n        const r2 = await it2.next();\n        if (!r2.done) b = r2.value;\n      }\n      stats.total++;\n      if (stats.total > maxReads) break;\n      if (progress && stats.total % 2e4 === 0) progress(stats.total);\n      const l1 = Math.min(a.seq.length, qualityTrimLength(a.qual, minQ), adapterPos(a.seq));\n      let s1 = a.seq.slice(0, l1), q1 = a.qual ? a.qual.slice(0, l1) : null;\n      let s2 = null, q2 = null;\n      if (b) {\n        const l2 = Math.min(b.seq.length, qualityTrimLength(b.qual, minQ), adapterPos(b.seq));\n        s2 = b.seq.slice(0, l2);\n        q2 = b.qual ? b.qual.slice(0, l2) : null;\n      }\n      let as = s1.length >= 30 ? assigner.assign(s1) : null;\n      let swapped = false;\n      if (!as && s2 && s2.length >= 30) {\n        as = assigner.assign(s2);\n        swapped = true;\n      }\n      if (!as) {\n        if (s1.length < minLen && (!s2 || s2.length < minLen)) {\n          stats.tooShort++;\n          continue;\n        }\n        stats.unassigned++;\n        const key = (s1.length >= 20 ? s1 : a.seq).slice(0, 20);\n        unassignedStarts.set(key, (unassignedStarts.get(key) || 0) + 1);\n        continue;\n      }\n      let f = s1, fq = q1, r = s2, rq = q2;\n      if (swapped) {\n        f = s2;\n        fq = q2;\n        r = s1;\n        rq = q1;\n      }\n      let fwd = !as.rc;\n      if (!fwd) {\n        if (r && r.length >= minLen) {\n          const t = f, tq = fq;\n          f = r;\n          fq = rq;\n          r = t;\n          rq = tq;\n          fwd = true;\n        }\n      }\n      let merged = null;\n      if (fwd && r && merge && r.length >= 15) merged = mergePair(f, fq, r, rq);\n      const u = uniques[as.amp];\n      const add = (src, seq) => {\n        const key = src + seq;\n        u.set(key, (u.get(key) || 0) + 1);\n      };\n      if (merged && merged.length >= minLen) {\n        stats.merged++;\n        stats.perAmp[as.amp]++;\n        add(\"0\", merged);\n        continue;\n      }\n      if (!r) {\n        const one = fwd ? f : revComp(f);\n        if (one.length >= minLen) {\n          stats.single++;\n          stats.perAmp[as.amp]++;\n          add(\"0\", one);\n        } else stats.tooShort++;\n        continue;\n      }\n      const m1 = fwd ? f : r || \"\", m2 = fwd ? revComp(r) : revComp(f);\n      let used = false;\n      if (m1.length >= minLen) {\n        add(\"1\", m1);\n        used = true;\n      }\n      if (m2.length >= minLen) {\n        add(\"2\", m2);\n        used = true;\n      }\n      if (used) {\n        stats.single++;\n        stats.perAmp[as.amp]++;\n      } else stats.tooShort++;\n    }\n    const top = [...unassignedStarts.entries()].sort((x2, y) => y[1] - x2[1]).slice(0, 8);\n    return {\n      uniques: uniques.map((m) => {\n        const keys = [...m.keys()];\n        return { seqs: keys.map((k) => k.slice(1)), srcs: keys.map((k) => +k[0]), counts: [...m.values()] };\n      }),\n      stats,\n      unassignedTop: top\n    };\n  }\n\n  // ../crisprscope/src/workers/prep-worker.js\n  self.onmessage = async (ev) => {\n    const { r1, r2, amplicons, opts } = ev.data;\n    try {\n      let b1 = 0, b2 = 0;\n      const total = r1.size + (r2 ? r2.size : 0);\n      let last = 0;\n      const tick = () => {\n        const now = Date.now();\n        if (now - last > 150) {\n          last = now;\n          self.postMessage({ type: \"progress\", done: b1 + b2, total });\n        }\n      };\n      const it1 = fastqRecords(r1, (b) => {\n        b1 = b;\n        tick();\n      });\n      const it2 = r2 ? fastqRecords(r2, (b) => {\n        b2 = b;\n        tick();\n      }) : null;\n      const res = await prepareReads(it1, it2, amplicons, opts, (n) => self.postMessage({ type: \"reads\", n }));\n      self.postMessage({ type: \"done\", res });\n    } catch (e) {\n      self.postMessage({ type: \"error\", message: e.message || String(e) });\n    }\n  };\n})();\n","align":"(() => {\n  // ../crisprscope/src/core/seq.js\n  var CODE = new Uint8Array(256).fill(4);\n  for (const [ch, v] of [[\"A\", 0], [\"C\", 1], [\"G\", 2], [\"T\", 3], [\"a\", 0], [\"c\", 1], [\"g\", 2], [\"t\", 3], [\"U\", 3], [\"u\", 3]]) CODE[ch.charCodeAt(0)] = v;\n  function encode(s) {\n    const out = new Uint8Array(s.length);\n    for (let i = 0; i < s.length; i++) out[i] = CODE[s.charCodeAt(i)];\n    return out;\n  }\n  function kmerIndex(seq, k) {\n    const idx = /* @__PURE__ */ new Map();\n    for (let i = 0; i + k <= seq.length; i++) {\n      const km = seq.substr(i, k);\n      if (km.includes(\"N\")) continue;\n      let a = idx.get(km);\n      if (!a) idx.set(km, a = []);\n      a.push(i);\n    }\n    return idx;\n  }\n  function placeRead(read, index, k, baseW, maxW) {\n    const votes = /* @__PURE__ */ new Map();\n    let hits = 0;\n    for (let i = 0; i + k <= read.length; i += 2) {\n      const p = index.get(read.substr(i, k));\n      if (p && p.length === 1) {\n        const d = p[0] - i;\n        votes.set(d, (votes.get(d) || 0) + 1);\n        hits++;\n      }\n    }\n    if (!hits) return null;\n    let lo = Infinity, hi = -Infinity, best = 0, bestD = 0;\n    for (const [d, v] of votes) {\n      if (v > best) {\n        best = v;\n        bestD = d;\n      }\n      if (v >= 3) {\n        if (d < lo) lo = d;\n        if (d > hi) hi = d;\n      }\n    }\n    if (lo === Infinity) {\n      lo = hi = bestD;\n    }\n    const span = hi - lo;\n    if (span <= baseW - 15) return { diag: bestD, W: baseW, hits };\n    const W = Math.min(maxW, Math.ceil(span / 2) + 20);\n    return { diag: Math.round((lo + hi) / 2), W, hits };\n  }\n\n  // ../crisprscope/src/core/align.js\n  var NEG = -1e8;\n  function makeGapOpen(m, scoring, cut) {\n    const go = new Int32Array(m + 1).fill(scoring.gapOpen);\n    const cuts = cut == null ? [] : Array.isArray(cut) ? cut : [cut];\n    for (const c of cuts) if (c >= 0 && c <= m) go[c] = Math.max(0, scoring.gapOpen - scoring.cutBonus);\n    return go;\n  }\n  function alignFill(read, ref, go, diag0, W, sc, longDel = false) {\n    const n = read.length, m = ref.length, bw = 2 * W + 1;\n    const dLo = diag0 - W;\n    const tb = new Uint8Array((n + 1) * bw);\n    let Hp = new Int32Array(bw), Fp = new Int32Array(bw), Hc = new Int32Array(bw), Fc = new Int32Array(bw);\n    const ext = sc.gapExtend, ma = sc.match, mm = sc.mismatch;\n    const dext = longDel ? 0 : ext;\n    for (let k = 0; k < bw; k++) {\n      const j = k + dLo;\n      if (j >= 0 && j <= m) {\n        Hp[k] = 0;\n        tb[k] = 3;\n      } else Hp[k] = NEG;\n      Fp[k] = NEG;\n    }\n    for (let i = 1; i <= n; i++) {\n      const rb = read[i - 1];\n      let Ecur = NEG, Hleft = NEG;\n      const row = i * bw;\n      for (let k = 0; k < bw; k++) {\n        const j = i + k + dLo;\n        if (j < 0 || j > m) {\n          Hc[k] = NEG;\n          Fc[k] = NEG;\n          Hleft = NEG;\n          Ecur = NEG;\n          continue;\n        }\n        let t = 0;\n        let e = NEG;\n        if (j >= 1 && k >= 1) {\n          const eOpen = Hleft - go[j - 1] - dext;\n          const eExt = Ecur - dext;\n          if (eExt > eOpen) {\n            e = eExt;\n            t |= 4;\n          } else e = eOpen;\n        }\n        let f = NEG;\n        if (k + 1 < bw) {\n          const fOpen = Hp[k + 1] - go[j] - ext;\n          const fExt = Fp[k + 1] - ext;\n          if (fExt > fOpen) {\n            f = fExt;\n            t |= 8;\n          } else f = fOpen;\n        }\n        let h = NEG, src = 0;\n        if (j >= 1) {\n          const hd = Hp[k];\n          if (hd > NEG) h = hd + (rb === 4 || ref[j - 1] === 4 ? -1 : rb === ref[j - 1] ? ma : mm);\n        }\n        if (e > h) {\n          h = e;\n          src = 1;\n        }\n        if (f > h) {\n          h = f;\n          src = 2;\n        }\n        if (h < NEG) h = NEG;\n        if (e < NEG) e = NEG;\n        if (f < NEG) f = NEG;\n        Hc[k] = h;\n        Fc[k] = f;\n        Ecur = e;\n        Hleft = h;\n        tb[row + k] = t | src;\n      }\n      let tmp = Hp;\n      Hp = Hc;\n      Hc = tmp;\n      tmp = Fp;\n      Fp = Fc;\n      Fc = tmp;\n    }\n    let best = NEG, endK = -1;\n    for (let k = 0; k < bw; k++) {\n      const j = n + k + dLo;\n      if (j < 0 || j > m) continue;\n      if (Hp[k] > best) {\n        best = Hp[k];\n        endK = k;\n      }\n    }\n    return { tb, bw, score: best, endK };\n  }\n  function traceback(tb, bw, n, diag0, W, endK) {\n    if (endK < 0) return null;\n    const dLo = diag0 - W;\n    let i = n, k = endK, state = 0;\n    const ops = [];\n    let guard = 0;\n    while (i > 0 || state !== 0) {\n      if (guard++ > 1e5) return null;\n      const t = tb[i * bw + k];\n      if (state === 0) {\n        const src = t & 3;\n        if (src === 3) break;\n        if (src === 0) {\n          ops.push(\"M\");\n          i--;\n          continue;\n        }\n        state = src;\n        continue;\n      }\n      if (state === 1) {\n        ops.push(\"D\");\n        state = t & 4 ? 1 : 0;\n        k--;\n        continue;\n      }\n      ops.push(\"I\");\n      state = t & 8 ? 2 : 0;\n      i--;\n      k++;\n    }\n    const refEnd = n + endK + dLo;\n    ops.reverse();\n    let refLen = 0;\n    for (const o of ops) if (o !== \"I\") refLen++;\n    return { refStart: refEnd - refLen, refEnd, ops: ops.join(\"\") };\n  }\n  function ungappedAlign(readCodes, refCodes, diag0) {\n    const n = readCodes.length, m = refCodes.length;\n    if (diag0 < 0 || diag0 + n > m) return null;\n    const lim = Math.max(3, Math.floor(n * 0.02));\n    let mm = 0;\n    for (let i = 0; i < n; i++) {\n      const a = readCodes[i], b = refCodes[diag0 + i];\n      if (a !== b && a !== 4) {\n        if (++mm > lim) return null;\n      }\n    }\n    return { refStart: diag0, refEnd: diag0 + n, ops: \"M\".repeat(n), score: 0, fast: true };\n  }\n\n  // ../crisprscope/src/workers/align-worker.js\n  var cache = { ref: null };\n  self.onmessage = (ev) => {\n    const { id, ref, cut, scoring, W, maxW, seqs, mode, gpuMaxW } = ev.data;\n    if (cache.ref !== ref) cache = { ref, codes: encode(ref), idx: kmerIndex(ref, 10) };\n    const go = makeGapOpen(ref.length, scoring, cut);\n    const out = new Array(seqs.length);\n    for (let i = 0; i < seqs.length; i++) {\n      const s = seqs[i];\n      const pl = placeRead(s, cache.idx, 10, W, maxW);\n      if (!pl || pl.hits < 3) {\n        out[i] = null;\n        continue;\n      }\n      const c = encode(s);\n      if (pl.W === W) {\n        const fast = ungappedAlign(c, cache.codes, pl.diag);\n        if (fast) {\n          out[i] = { refStart: fast.refStart, refEnd: fast.refEnd, ops: fast.ops };\n          continue;\n        }\n      }\n      if (mode === \"fast\" && pl.W <= gpuMaxW) {\n        out[i] = { need: true, diag: pl.diag, W: pl.W };\n        continue;\n      }\n      const f = alignFill(c, cache.codes, go, pl.diag, pl.W, scoring, pl.W > W);\n      const a = traceback(f.tb, f.bw, c.length, pl.diag, pl.W, f.endK);\n      out[i] = a ? { refStart: a.refStart, refEnd: a.refEnd, ops: a.ops } : null;\n      if ((i & 255) === 0) self.postMessage({ id, type: \"progress\", done: i });\n    }\n    self.postMessage({ id, type: \"done\", out });\n  };\n})();\n"};
 (() => {
   // ../crisprscope/src/core/seq.js
   var CODE = new Uint8Array(256).fill(4);
@@ -75,12 +75,23 @@ const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\
   function locateGuide(ref, guideRaw, cutOffset2 = 3) {
     const g = cleanSeq(guideRaw);
     if (g.length < 15) return null;
+    const L = g.length, rcg = revComp(g);
+    const cands = [];
+    const ngg = (p) => p.length === 3 && p[1] === "G" && p[2] === "G";
     let i = ref.indexOf(g);
-    if (i >= 0) return { strand: "+", start: i, cut: i + g.length - cutOffset2, pam: ref.substr(i + g.length, 3), guide: g };
-    const rc = revComp(g);
-    i = ref.indexOf(rc);
-    if (i >= 0) return { strand: "-", start: i, cut: i + cutOffset2, pam: revComp(ref.substr(Math.max(0, i - 3), 3)), guide: g };
-    return null;
+    if (i >= 0) {
+      cands.push({ strand: "+", start: i, cut: i + L - cutOffset2, pam: ref.substr(i + L, 3), protospacer: g, flipped: false });
+      cands.push({ strand: "-", start: i, cut: i + cutOffset2, pam: revComp(ref.substr(Math.max(0, i - 3), 3)), protospacer: rcg, flipped: true });
+    }
+    i = ref.indexOf(rcg);
+    if (i >= 0) {
+      cands.push({ strand: "-", start: i, cut: i + cutOffset2, pam: revComp(ref.substr(Math.max(0, i - 3), 3)), protospacer: g, flipped: false });
+      cands.push({ strand: "+", start: i, cut: i + L - cutOffset2, pam: ref.substr(i + L, 3), protospacer: rcg, flipped: true });
+    }
+    if (!cands.length) return null;
+    for (const c of cands) c.pamOk = ngg(c.pam);
+    const pick = cands.find((c) => c.pamOk && !c.flipped) || cands.find((c) => c.pamOk) || cands.find((c) => !c.flipped);
+    return { ...pick, guide: g };
   }
 
   // ../crisprscope/src/core/ab1.js
@@ -165,15 +176,17 @@ const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\
   var DEFAULT_SCORING = { match: 5, mismatch: -4, gapOpen: 18, gapExtend: 2, cutBonus: 4 };
   function makeGapOpen(m, scoring, cut) {
     const go = new Int32Array(m + 1).fill(scoring.gapOpen);
-    if (cut != null && cut >= 0 && cut <= m) go[cut] = Math.max(0, scoring.gapOpen - scoring.cutBonus);
+    const cuts = cut == null ? [] : Array.isArray(cut) ? cut : [cut];
+    for (const c of cuts) if (c >= 0 && c <= m) go[c] = Math.max(0, scoring.gapOpen - scoring.cutBonus);
     return go;
   }
-  function alignFill(read, ref, go, diag0, W, sc) {
+  function alignFill(read, ref, go, diag0, W, sc, longDel = false) {
     const n = read.length, m = ref.length, bw = 2 * W + 1;
     const dLo = diag0 - W;
     const tb = new Uint8Array((n + 1) * bw);
     let Hp = new Int32Array(bw), Fp = new Int32Array(bw), Hc = new Int32Array(bw), Fc = new Int32Array(bw);
     const ext = sc.gapExtend, ma = sc.match, mm = sc.mismatch;
+    const dext = longDel ? 0 : ext;
     for (let k = 0; k < bw; k++) {
       const j = k + dLo;
       if (j >= 0 && j <= m) {
@@ -198,8 +211,8 @@ const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\
         let t = 0;
         let e = NEG;
         if (j >= 1 && k >= 1) {
-          const eOpen = Hleft - go[j - 1] - ext;
-          const eExt = Ecur - ext;
+          const eOpen = Hleft - go[j - 1] - dext;
+          const eExt = Ecur - dext;
           if (eExt > eOpen) {
             e = eExt;
             t |= 4;
@@ -478,7 +491,7 @@ const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\
     const props = peakProportions(t);
     const dAll = estimateDiagonal(t.calls.slice(gs, ge), idx, 10, 2);
     if (!dAll) return { name: t.name, error: "Could not place the trace on the reference." };
-    const approxCut = cut - dAll.diag;
+    const approxCut = cut - dAll.diag + gs;
     if (approxCut < gs + 20) return { name: t.name, error: "The trace starts too close to (or after) the cut site; at least ~30 good bases are needed before the cut." };
     const up = alignCalls(t.calls, gs, Math.min(ge, approxCut - 3), ref, refCodes, idx, cut);
     if (!up) return { name: t.name, error: "Could not align the region before the cut." };
@@ -622,12 +635,12 @@ const __WORKERS__ = {"prep":"(() => {\n  // ../crisprscope/src/vendor/fflate.js\
   var WGSL = (
     /* wgsl */
     `
-struct Params { m: u32, W: u32, nReads: u32, match_: i32, mismatch: i32, ext: i32, pad0: u32, pad1: u32 };
+struct Params { m: u32, W: u32, nReads: u32, match_: i32, mismatch: i32, ext: i32, baseW: u32, pad1: u32 };
 @group(0) @binding(0) var<uniform> P: Params;
 @group(0) @binding(1) var<storage, read> refB: array<u32>;
 @group(0) @binding(2) var<storage, read> goB: array<i32>;
 @group(0) @binding(3) var<storage, read> reads: array<u32>;
-@group(0) @binding(4) var<storage, read> rmeta: array<i32>;   // per read: offset, len, diag0, tbOffset(u32 words)
+@group(0) @binding(4) var<storage, read> rmeta: array<i32>;   // per read: offset, len, diag0, tbOffset(u32 words), W
 @group(0) @binding(5) var<storage, read_write> tb: array<u32>;
 @group(0) @binding(6) var<storage, read_write> outB: array<i32>; // per read: score, endK
 
@@ -641,13 +654,17 @@ fn refBase(j: u32) -> u32 { return (refB[j >> 2u] >> ((j & 3u) * 8u)) & 255u; }
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let r = gid.x;
   if (r >= P.nReads) { return; }
-  let off = u32(rmeta[r * 4u]);
-  let n = u32(rmeta[r * 4u + 1u]);
-  let diag0 = rmeta[r * 4u + 2u];
-  let tbo = u32(rmeta[r * 4u + 3u]);
-  let bw = 2u * P.W + 1u;
+  let off = u32(rmeta[r * 5u]);
+  let n = u32(rmeta[r * 5u + 1u]);
+  let diag0 = rmeta[r * 5u + 2u];
+  let tbo = u32(rmeta[r * 5u + 3u]);
+  let Wr = u32(rmeta[r * 5u + 4u]);
+  let bw = 2u * Wr + 1u;
   let m = i32(P.m);
-  let dLo = diag0 - i32(P.W);
+  let dLo = diag0 - i32(Wr);
+  // wider band than the base = read with a large deletion: deletion extension is free
+  var dext: i32 = P.ext;
+  if (Wr > P.baseW) { dext = 0; }
   var Hp: array<i32, 255>;
   var Fp: array<i32, 255>;
   var Hc: array<i32, 255>;
@@ -677,8 +694,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       } else {
         var e: i32 = NEG;
         if (j >= 1 && k >= 1u) {
-          let eOpen = Hleft - goB[j - 1] - P.ext;
-          let eExt = Ecur - P.ext;
+          let eOpen = Hleft - goB[j - 1] - dext;
+          let eExt = Ecur - dext;
           if (eExt > eOpen) { e = eExt; t = t | 4u; } else { e = eOpen; }
         }
         var f: i32 = NEG;
@@ -769,9 +786,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
      * Returns [{refStart, refEnd, ops, score}] (null where alignment failed).
      */
     async alignAll(reads, ref, go, W, sc, onProgress) {
-      if (W > 127) throw new Error("GPU band limited to 127");
       const dev = this.device;
-      const bw = 2 * W + 1;
+      const Wof = (rd) => rd.W || W;
+      if (reads.some((rd) => Wof(rd) > 127)) throw new Error("GPU band limited to 127");
       const out = new Array(reads.length).fill(null);
       const refBuf = this._buf(pack4(ref), GPUBufferUsage.STORAGE);
       const goBuf = this._buf(go, GPUBufferUsage.STORAGE);
@@ -781,7 +798,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       while (i0 < reads.length) {
         let words = 0, i1 = i0, readLen = 0;
         while (i1 < reads.length) {
-          const w = Math.ceil((reads[i1].codes.length + 1) * bw / 4);
+          const w = Math.ceil((reads[i1].codes.length + 1) * (2 * Wof(reads[i1]) + 1) / 4);
           if ((words + w) * 4 > this.maxBuf && i1 > i0) break;
           words += w;
           readLen += reads[i1].codes.length;
@@ -789,18 +806,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           if (i1 - i0 >= 16384) break;
         }
         const nb = i1 - i0;
-        const meta = new Int32Array(nb * 4);
+        const meta = new Int32Array(nb * 5);
         const allCodes = new Uint8Array(readLen + 4 * nb);
         let off = 0, tbo = 0;
         for (let r = 0; r < nb; r++) {
           const rd = reads[i0 + r];
           allCodes.set(rd.codes, off);
-          meta[r * 4] = off;
-          meta[r * 4 + 1] = rd.codes.length;
-          meta[r * 4 + 2] = rd.diag0;
-          meta[r * 4 + 3] = tbo;
+          meta[r * 5] = off;
+          meta[r * 5 + 1] = rd.codes.length;
+          meta[r * 5 + 2] = rd.diag0;
+          meta[r * 5 + 3] = tbo;
+          meta[r * 5 + 4] = Wof(rd);
           off += rd.codes.length;
-          tbo += Math.ceil((rd.codes.length + 1) * bw / 4);
+          tbo += Math.ceil((rd.codes.length + 1) * (2 * Wof(rd) + 1) / 4);
         }
         pv.setUint32(0, ref.length, true);
         pv.setUint32(4, W, true);
@@ -808,6 +826,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         pv.setInt32(12, sc.match, true);
         pv.setInt32(16, sc.mismatch, true);
         pv.setInt32(20, sc.gapExtend, true);
+        pv.setUint32(24, W, true);
         const pBuf = this._buf(new Uint8Array(params), GPUBufferUsage.UNIFORM);
         const rBuf = this._buf(pack4(allCodes.subarray(0, off)), GPUBufferUsage.STORAGE);
         const mBuf = this._buf(meta, GPUBufferUsage.STORAGE);
@@ -834,9 +853,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         const o = new Int32Array(oRead.getMappedRange());
         for (let r = 0; r < nb; r++) {
           const rd = reads[i0 + r];
-          const base = meta[r * 4 + 3] * 4;
+          const Wr = Wof(rd), bw = 2 * Wr + 1;
+          const base = meta[r * 5 + 3] * 4;
           const view = tbBytes.subarray(base, base + (rd.codes.length + 1) * bw);
-          const aln = traceback(view, bw, rd.codes.length, rd.diag0, W, o[r * 2 + 1]);
+          const aln = traceback(view, bw, rd.codes.length, rd.diag0, Wr, o[r * 2 + 1]);
           if (aln) aln.score = o[r * 2];
           out[i0 + r] = aln;
         }
@@ -856,8 +876,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!sample.length) return true;
       const g = await this.alignAll(sample, ref, go, W, sc);
       for (let i = 0; i < sample.length; i++) {
-        const f = alignFill(sample[i].codes, ref, go, sample[i].diag0, W, sc);
-        const c = traceback(f.tb, f.bw, sample[i].codes.length, sample[i].diag0, W, f.endK);
+        const Wr = sample[i].W || W;
+        const f = alignFill(sample[i].codes, ref, go, sample[i].diag0, Wr, sc, Wr > W);
+        const c = traceback(f.tb, f.bw, sample[i].codes.length, sample[i].diag0, Wr, f.endK);
         const a = g[i];
         if (!c !== !a) return false;
         if (c && (c.ops !== a.ops || c.refStart !== a.refStart || f.score !== a.score)) return false;
@@ -937,6 +958,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   function quantify(results, refStr, cut, opts = {}) {
     const w = opts.window ?? 3;
+    const others = (opts.otherCuts || []).filter((c) => c !== cut);
+    {
+      const cov2 = [0, 0, 0];
+      for (const r of results) if (r.aln && r.src && r.aln.refStart <= cut - w - 10 && r.aln.refEnd >= cut + w + 10) cov2[r.src] += r.count;
+      const keep = cov2[1] >= cov2[2] ? 1 : 2;
+      results = results.filter((r) => !r.src || r.src === keep);
+    }
     const endMargin = opts.endMargin ?? 8;
     const flank = opts.flank ?? 25;
     const m = refStr.length;
@@ -969,7 +997,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       for (const d of dels) for (let j = d.pos; j < d.pos + d.len; j++) delF[j] += c;
       for (const s of ins) insF[s.pos] += c;
       for (const p of ev.subs) subF[p] += c;
-      const wd = dels.filter((d) => d.pos <= wHi && d.pos + d.len >= wLo);
+      const wd = dels.filter((d) => d.pos <= wHi && d.pos + d.len >= wLo || others.some((o) => joinsSites([d], Math.min(cut, o), Math.max(cut, o))));
       const wi = ins.filter((s) => s.pos >= wLo && s.pos <= wHi);
       if (!wd.length && !wi.length) {
         S.unmodified += c;
@@ -1009,6 +1037,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     const pos = [];
     for (let j = 0; j < m; j++) pos.push({ j, cov: cov[j], del: cov[j] ? delF[j] / cov[j] : 0, ins: cov[j] ? insF[j] / cov[j] : 0, sub: cov[j] ? subF[j] / cov[j] : 0 });
     return { summary: S, sizeHist: [...sizeHist.entries()].sort((a, b) => a[0] - b[0]), alleles: alleleList, positions: pos, cut, window: w, viewStart: lo };
+  }
+  var JOIN_SLACK = 10;
+  function joinsSites(dels, c1, c2, slack = JOIN_SLACK) {
+    return dels.some((x) => x.pos <= c1 + slack && x.pos >= c1 - slack - 5 && x.pos + x.len >= c2 - slack && x.pos + x.len <= c2 + slack + 5);
+  }
+  function betweenSites(results, refStr, c1, c2, w = 3) {
+    const tally = [0, 1, 2].map(() => ({ spanning: 0, joined: 0, sizes: /* @__PURE__ */ new Map() }));
+    for (const r of results) {
+      if (!r.aln || !alignmentLooksReal(r.read, refStr, r.aln)) continue;
+      if (r.aln.refStart > c1 - w - 10 || r.aln.refEnd < c2 + w + 10) continue;
+      const t = tally[r.src || 0];
+      t.spanning += r.count;
+      const ev = alignmentEvents(r.read, refStr, r.aln);
+      const d = ev.dels.find((x) => joinsSites([x], c1, c2));
+      if (d) {
+        t.joined += r.count;
+        t.sizes.set(d.len, (t.sizes.get(d.len) || 0) + r.count);
+      }
+    }
+    const mate = tally[1].spanning >= tally[2].spanning ? tally[1] : tally[2];
+    const sizes = new Map(tally[0].sizes);
+    for (const [k, v] of mate.sizes) sizes.set(k, (sizes.get(k) || 0) + v);
+    return { spanning: tally[0].spanning + mate.spanning, joined: tally[0].joined + mate.joined, sizes: [...sizes.entries()].sort((a, b) => b[1] - a[1]) };
   }
 
   // ../crisprscope/src/engine.js
@@ -1054,9 +1105,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       worker.postMessage({ ...msg, id });
     });
   }
-  async function alignUniques(seqs, ref, cut, W, scoring, onProgress) {
+  var BASE_W = 40;
+  async function alignUniques(seqs, ref, cut, maxW, scoring, onProgress) {
+    const W = BASE_W;
     const workers = getPool();
-    const useGpu = compute.useGpu && compute.gpu && W <= 127;
+    const useGpu = compute.useGpu && compute.gpu;
     const mode = useGpu ? "fast" : "all";
     const chunk = Math.ceil(seqs.length / (workers.length * 4)) || 1;
     const parts = [];
@@ -1073,7 +1126,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     await Promise.all(workers.map(async (w, wi) => {
       while (next < parts.length) {
         const [a, b] = parts[next++];
-        const res = await runJob(w, { ref, cut, scoring, W, seqs: seqs.slice(a, b), mode }, (d) => {
+        const res = await runJob(w, { ref, cut, scoring, W, maxW: Math.max(W, maxW), gpuMaxW: 127, seqs: seqs.slice(a, b), mode }, (d) => {
           progress.set(wi, d);
           report();
         });
@@ -1090,7 +1143,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (need.length) {
         const refCodes = encode(ref);
         const go = makeGapOpen(ref.length, scoring, cut);
-        const reads = need.map((i) => ({ codes: encode(seqs[i]), diag0: out[i].diag }));
+        const reads = need.map((i) => ({ codes: encode(seqs[i]), diag0: out[i].diag, W: out[i].W }));
         let ok = compute.gpu.verified || await compute.gpu.selfTest(reads, refCodes, go, W, scoring).catch(() => false);
         if (ok) {
           try {
@@ -1107,7 +1160,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (!ok) {
           compute.useGpu = false;
           const sub = need.map((i) => seqs[i]);
-          const res = await alignUniques(sub, ref, cut, W, scoring, onProgress);
+          const res = await alignUniques(sub, ref, cut, maxW, scoring, onProgress);
           need.forEach((i, r) => {
             out[i] = res.alns[r];
           });
@@ -1160,41 +1213,50 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         results.push(res);
         continue;
       }
-      let site = null;
+      const srcs = prep.uniques[a].srcs;
+      const sites = [];
       for (const g of guides2) {
-        site = locateGuide(amp.seq, g, settings.cutOffset);
-        if (site) break;
+        const st = locateGuide(amp.seq, g, settings.cutOffset);
+        if (st && !sites.some((x) => x.cut === st.cut)) sites.push(st);
       }
-      let cut;
-      if (site) {
-        cut = site.cut;
-        res.guide = site;
-      } else {
+      sites.sort((x, y) => x.cut - y.cut);
+      let maxW = settings.W;
+      if (sites.length > 1) maxW = Math.max(maxW, Math.ceil((sites[sites.length - 1].cut - sites[0].cut) / 2) + 60);
+      if (!sites.length) {
         status2("align", 0, `${amp.name}: finding the cut site`);
         const order = [...seqs.keys()].sort((x, y) => counts[y] - counts[x]).slice(0, 4e3);
-        const sub = order.map((i) => seqs[i]);
-        const r0 = await alignUniques(sub, amp.seq, null, settings.W, { ...scoring, cutBonus: 0 });
+        const r0 = await alignUniques(order.map((i) => seqs[i]), amp.seq, null, maxW, { ...scoring, cutBonus: 0 });
         const prof = indelProfile(order.map((i, k) => ({ read: seqs[i], count: counts[i], aln: r0.alns[k] })), amp.seq);
-        cut = detectCut(prof);
-        res.autoCut = true;
-        res.candidates = guidesNear(amp.seq, cut, 3);
+        const cut = detectCut(prof);
+        sites.push({ cut, auto: true, candidates: guidesNear(amp.seq, cut, 3) });
       }
+      const cuts = sites.map((x) => x.cut);
       status2("align", 0, `${amp.name}: aligning ${seqs.length.toLocaleString()} unique reads`);
       const ta = performance.now();
       const { alns, engine } = await alignUniques(
         seqs,
         amp.seq,
-        cut,
-        settings.W,
+        cuts,
+        maxW,
         scoring,
         (d, t, what) => status2("align", d / t, `${amp.name}: aligning ${t.toLocaleString()} unique reads (${what})`)
       );
       res.engine = engine;
       res.alignSeconds = (performance.now() - ta) / 1e3;
       status2("sum", 0.5, "Summarizing");
-      const rows = seqs.map((s, i) => ({ read: s, count: counts[i], aln: alns[i] }));
-      res.q = quantify(rows, amp.seq, cut, { window: settings.window });
-      res.cut = cut;
+      const rows = seqs.map((s, i) => ({ read: s, count: counts[i], src: srcs[i], aln: alns[i] }));
+      res.sites = sites.map((st) => ({ ...st, q: quantify(rows, amp.seq, st.cut, { window: settings.window, otherCuts: cuts }) }));
+      if (sites.length > 1) {
+        const c1 = cuts[0], c2 = cuts[cuts.length - 1], w = settings.window;
+        res.between = betweenSites(rows, amp.seq, c1, c2, w);
+        const joined = (r) => r.aln && joinsSites(alignmentEvents(r.read, amp.seq, r.aln).dels, c1, c2);
+        const rest = rows.filter((r) => !joined(r));
+        res.sites.forEach((st) => {
+          const q = quantify(rest, amp.seq, st.cut, { window: settings.window, otherCuts: cuts });
+          st.noJoin = q.summary;
+        });
+      }
+      res.maxW = maxW;
       results.push(res);
     }
     status2("done", 1, "Done");
@@ -1740,7 +1802,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     const found = g.map((x) => {
       for (const a of r) {
         const s = locateGuide(a.seq, x, cutOffset());
-        if (s) return `${x.slice(0, 8)}... found in ${a.name} (${s.strand} strand, PAM ${s.pam})`;
+        if (s) return `${x.slice(0, 8)}... found in ${a.name} (${s.strand} strand, PAM ${s.pam}${s.flipped ? ", entered as reverse complement" : ""}${s.pamOk ? "" : ", no NGG PAM"})`;
       }
       return `${x.slice(0, 8)}... not found in the reference`;
     });
@@ -1910,10 +1972,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   $("results").dataset.empty = $("results").innerHTML;
   function demoBanner(mode) {
     if (!state.demoNote[mode]) return "";
-    return `<div class="note"><strong>Demo data.</strong> ${mode === "sanger" ? "Sanger traces from a butterfly (<em>Bicyclus anynana</em>) <em>spalt</em> CRISPR experiment: one PCR product from an injected animal and four TOPO clones. Clone 5 is used as the wild-type control. No guide was entered, so the cut site was found from the clones." : "Illumina reads (a subset of read pairs) from a butterfly <em>spalt</em> CRISPR experiment. The run also contains other amplicons, which show up as reads that did not match the reference. No guide was entered, so the cut site was found from the reads."}</div>`;
+    return `<div class="note"><strong>Demo data.</strong> ${mode === "sanger" ? "Sanger traces from a butterfly (<em>Bicyclus anynana</em>) <em>spalt</em> CRISPR experiment: one PCR product from an injected animal and nine TOPO clones of the target site. Clone 5 is wild type and is used as the control. The guide is entered as its reverse complement, as often happens; CRISPRscope recognizes this from the PAM." : "Illumina reads (the first 30,000 read pairs) from a butterfly <em>spalt</em> CRISPR experiment. The run also contains other amplicons, which show up as reads that did not match the reference. The guide is entered as its reverse complement; CRISPRscope recognizes this from the PAM."}</div>`;
   }
   function guideNote(site, candidates, autoText) {
-    if (site) return `<div class="note">Guide <code>${esc2(site.guide)}</code> found on the ${site.strand} strand (PAM <code>${esc2(site.pam)}</code>). Cut site after reference base ${site.cut}.</div>`;
+    if (site) return `<div class="note">Guide <code>${esc2(site.protospacer || site.guide)}</code> found on the ${site.strand} strand (PAM <code>${esc2(site.pam)}</code>). Cut site after reference base ${site.cut}.${site.flipped ? " The guide was entered as its reverse complement; CRISPRscope used the orientation with an NGG PAM." : ""}${site.pamOk === false ? " <strong>No NGG PAM next to this guide.</strong> Check the guide sequence or the cut position setting." : ""}</div>`;
     const list = (candidates || []).slice(0, 4).map((c) => `<div><code>${esc2(c.protospacer)}</code> <code>${esc2(c.pam)}</code> <span class="mini">${c.strand} strand, cuts after base ${c.cut}</span></div>`).join("");
     return `<div class="note warn"><strong>Cut site found from the data</strong> (${autoText}). ${list ? "SpCas9 guides that would cut here:" : "No SpCas9 (NGG) guide matches this spot exactly."}${list ? `<div class="guides-list">${list}</div>` : ""} Paste your guide on the left to lock the cut site.</div>`;
   }
@@ -2068,21 +2130,55 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     });
     $("results").innerHTML = h;
     R.results.forEach((a, ai) => {
-      const el = $(`amp-${ai}`);
-      if (!el) return;
-      bindExports(el);
-      const sel = el.querySelector("[data-nalleles]");
-      if (sel) sel.onchange = () => {
-        el.querySelector(".allele-fig-wrap").innerHTML = ngsAlleleFigure(a, +sel.value);
-      };
-      const b = el.querySelector("[data-csv]");
-      if (b) b.onclick = () => downloadText(`crisprscope_${a.name.replace(/[^\w.-]+/g, "_")}_alleles.csv`, allelesCsv(a));
-      const s = el.querySelector("[data-csvpos]");
-      if (s) s.onclick = () => downloadText(`crisprscope_${a.name.replace(/[^\w.-]+/g, "_")}_positions.csv`, positionsCsv(a));
+      if (!a.sites) return;
+      a.sites.forEach((st2, si) => {
+        const x = siteView(a, st2, si);
+        const el = $(`site-${ai}-${si}`);
+        if (!el) return;
+        bindExports(el);
+        const sel = el.querySelector("[data-nalleles]");
+        if (sel) sel.onchange = () => {
+          el.querySelector(".allele-fig-wrap").innerHTML = ngsAlleleFigure(x, +sel.value);
+        };
+        const b = el.querySelector("[data-csv]");
+        if (b) b.onclick = () => downloadText(`crisprscope_${x.file}_alleles.csv`, allelesCsv(x));
+        const s = el.querySelector("[data-csvpos]");
+        if (s) s.onclick = () => downloadText(`crisprscope_${x.file}_positions.csv`, positionsCsv(x));
+      });
     });
+  }
+  function siteView(a, st, si) {
+    const base = a.name.replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+    return {
+      name: a.name,
+      ref: a.ref,
+      q: st.q,
+      cut: st.cut,
+      guide: st.auto ? null : st,
+      candidates: st.candidates,
+      autoCut: !!st.auto,
+      noJoin: st.noJoin,
+      file: a.sites.length > 1 ? `${base}_site${si + 1}` : base,
+      multi: a.sites.length > 1,
+      si
+    };
   }
   function ampliconSection(a, ai) {
     if (a.empty) return `<div class="card"><h3>${esc2(a.name)}</h3><div class="note warn" style="margin-top:10px">No reads matched this reference. Check that the sequence is the amplicon you sequenced.</div></div>`;
+    let h = `<div id="amp-${ai}" class="results" style="gap:20px">`;
+    h += `<div class="section-title"><h2 style="font-size:20px">${esc2(a.name)}</h2><span class="sub">${a.ref.length} bp reference, ${a.reads.toLocaleString()} reads matched, ${a.uniques.toLocaleString()} distinct sequences, aligned on ${esc2(a.engine)} in ${a.alignSeconds.toFixed(1)} s</span></div>`;
+    if (a.sites.length > 1) {
+      const B2 = a.between;
+      h += `<div class="note"><strong>${a.sites.length} cut sites in this amplicon</strong> (${a.sites.map((st) => `after base ${st.cut}`).join(" and ")}). Each site is measured on its own below. Reads that join both cut sites by removing the DNA between them: <strong>${B2.joined.toLocaleString()}</strong> of ${B2.spanning.toLocaleString()} reads that cover both sites${B2.sizes.length ? ` (most common size ${B2.sizes[0][0]} bp)` : ""}. Short PCR products are copied more easily than full-length ones, so treat this share as an upper estimate.</div>`;
+    }
+    a.sites.forEach((st, si) => {
+      const x = siteView(a, st, si);
+      if (x.multi) h += `<div class="section-title" style="margin-top:6px"><h2 style="font-size:18px">Cut site ${si + 1}</h2><span class="sub">${st.protospacer ? `guide ${esc2(st.protospacer)}` : "found from the data"}, cut after base ${st.cut}</span></div>`;
+      h += `<div id="site-${ai}-${si}" class="results" style="gap:20px">${siteSection(x, `${ai}-${si}`)}</div>`;
+    });
+    return h + "</div>";
+  }
+  function siteSection(a, id) {
     const q = a.q, S = q.summary, N = S.reads || 1;
     const eff = 100 * S.modified / N, fs = 100 * S.frameshift / N, inf = 100 * S.inframe / N;
     const autoText = a.autoCut ? `the most reads with indels meet after reference base ${a.cut}` : "";
@@ -2093,9 +2189,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       { label: "Frameshift", value: S.frameshift, cls: "c-fs" },
       { label: "In-frame", value: S.inframe, cls: "c-if" }
     ];
-    let h = `<div id="amp-${ai}" class="results" style="gap:20px">`;
-    h += `<div class="section-title"><h2 style="font-size:20px">${esc2(a.name)}</h2><span class="sub">${a.ref.length} bp reference, ${a.reads.toLocaleString()} reads matched, ${a.uniques.toLocaleString()} distinct sequences, aligned on ${esc2(a.engine)} in ${a.alignSeconds.toFixed(1)} s</span></div>`;
-    h += guideNote(a.guide, a.candidates, autoText);
+    let h = guideNote(a.guide, a.candidates, autoText);
+    if (a.noJoin && a.noJoin.reads) {
+      const J = a.noJoin, n = J.reads || 1;
+      h += `<div class="note">Without the reads that join both cut sites: <strong>${pct(100 * J.modified / n)}</strong> edited at this site (${pct(100 * J.frameshift / n)} frameshift, ${pct(100 * J.inframe / n)} in-frame) among ${num(J.reads)} reads.</div>`;
+    }
     h += `<div class="kpis">
     ${kpi("Reads covering the cut", num(S.reads), `${num(S.notCovering)} did not reach it`, "var(--accent2)")}
     ${kpi("Editing efficiency", pct(eff), "reads with an indel at the cut", "var(--del)")}
@@ -2103,18 +2201,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     ${kpi("In-frame", pct(inf), "length a multiple of 3", "var(--if)")}
   </div>`;
     h += `<div class="two">
-    <div class="card"><div class="card-head"><div><h3>Outcome of all reads</h3><div class="sub">Window: \xB1${q.window} bp around the cut</div></div>${expButtons(`donut-${ai}`, "")}</div>${donut(parts, pct(eff), "edited")}
+    <div class="card"><div class="card-head"><div><h3>Outcome of all reads</h3><div class="sub">Window: \xB1${q.window} bp around the cut</div></div>${expButtons(`donut-${id}`, "")}</div>${donut(parts, pct(eff), "edited")}
       <ul class="legend-list">${parts.map((p) => `<li><span class="sw ${p.cls}" style="background:var(--${p.cls.slice(2)})"></span>${p.label}<span class="pct">${pct(100 * p.value / N)}</span></li>`).join("")}</ul></div>
-    <div class="card"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div>${expButtons(`hist-${ai}`)}</div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
+    <div class="card"><div class="card-head"><div><h3>Indel sizes</h3><div class="sub">Percent of all reads covering the cut</div></div>${expButtons(`hist-${id}`)}</div>${indelBars(hist, { min: -maxDel, max: 15 })}</div>
   </div>`;
-    h += `<div class="card"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row">${expButtons(`pos-${ai}`)}<button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
-    const nm = a.name.replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
-    figs.set(`donut-${ai}`, { name: `crisprscope_${nm}_outcome`, make: () => outcomeFigure(parts, N, pct(eff)) });
-    figs.set(`hist-${ai}`, { name: `crisprscope_${nm}_indel_sizes`, make: (W) => indelBars(hist, { min: -maxDel, max: 15, W }) });
-    figs.set(`pos-${ai}`, { name: `crisprscope_${nm}_indel_positions`, make: (W) => positionPlot(q.positions, a.cut, a.guide, { W }) });
-    figs.set(`alleles-${ai}`, { name: `crisprscope_${nm}_alleles`, make: () => ngsAlleleFigure(a, +(document.querySelector(`#amp-${ai} [data-nalleles]`)?.value || 10)) });
+    h += `<div class="card"><div class="card-head"><div><h3>Where the changes are</h3><div class="sub">Share of reads with a deletion or insertion at each position. A peak at the cut site is what real CRISPR edits look like; flat noise elsewhere is sequencing error.</div></div><div class="tool-row">${expButtons(`pos-${id}`)}<button class="btn small" data-csvpos>CSV</button></div></div>${positionPlot(q.positions, a.cut, a.guide)}</div>`;
+    const nm = a.file;
+    figs.set(`donut-${id}`, { name: `crisprscope_${nm}_outcome`, make: () => outcomeFigure(parts, N, pct(eff)) });
+    figs.set(`hist-${id}`, { name: `crisprscope_${nm}_indel_sizes`, make: (W) => indelBars(hist, { min: -maxDel, max: 15, W }) });
+    figs.set(`pos-${id}`, { name: `crisprscope_${nm}_indel_positions`, make: (W) => positionPlot(q.positions, a.cut, a.guide, { W }) });
+    figs.set(`alleles-${id}`, { name: `crisprscope_${nm}_alleles`, make: () => ngsAlleleFigure(a, +(document.querySelector(`#site-${id} [data-nalleles]`)?.value || 10)) });
     h += `<div class="card"><div class="card-head"><div><h3>Allele figure</h3><div class="sub">The most common alleles, ready for a paper. Bases are colored, deletions are dashes and insertions are purple bars.</div></div>
-    <div class="tool-row"><label class="mini">Show <select data-nalleles style="width:auto;padding:4px 8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> alleles</label>${expButtons(`alleles-${ai}`)}</div></div>
+    <div class="tool-row"><label class="mini">Show <select data-nalleles style="width:auto;padding:4px 8px"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> alleles</label>${expButtons(`alleles-${id}`)}</div></div>
     <div class="fig-wrap allele-fig-wrap">${ngsAlleleFigure(a, 10)}</div></div>`;
     const top = q.alleles.slice(0, 25);
     h += `<div class="card"><div class="card-head"><div><h3>Most common alleles</h3><div class="sub">Sequence around the cut. <span class="seq"><b class="bd">-</b></span> deleted base, <span class="seq"><b class="bi">A</b></span> inserted base, <span class="seq cutmark">|</span> cut site.</div></div><button class="btn small" data-csv>Download all alleles (CSV)</button></div>
@@ -2122,7 +2220,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     <tr><td></td><td></td><td><span class="mini">Reference</span></td><td class="seq">${alleleHtml(q.alleles.find((x) => x.key === "WT")?.view || null, q, a, true)}</td><td></td></tr>
     ${top.map((al) => `<tr><td class="num">${num(al.count)}</td><td class="num">${pct(100 * al.count / N, 2)}</td><td><span class="pill ${al.type === "Unmodified" ? "wt" : al.type === "Frameshift" ? "fs" : "if"}">${al.type}</span></td><td class="seq">${alleleHtml(al.view, q, a)}</td><td class="mini">${esc2(al.desc)}</td></tr>`).join("")}
     </tbody></table></div></div>`;
-    h += "</div>";
     return h;
   }
   function outcomeFigure(parts, N, center) {
@@ -2259,7 +2356,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!g[key]) await loadScript(`demo/demo-${key}.js`);
       const d = g[key];
       $("refInput").value = d.reference;
-      $("guideInput").value = "";
+      $("guideInput").value = d.guide || "";
       updateRefInfo();
       if (key === "sanger") {
         state.sanger = d.files.map((f) => b64File(f.name, f.b64));

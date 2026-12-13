@@ -101,17 +101,60 @@ export function guidesNear(ref, cut, maxDist = 3) {
 }
 
 /**
- * Locate a guide (protospacer, 17-24 nt, without PAM) in the reference.
- * Returns {strand, start, cut, pam} with cut = index of the first base after the break.
- * cutOffset = distance of the cut from the PAM-proximal end (3 for SpCas9).
+ * Locate a guide (protospacer, 15-24 nt, without the PAM) in the reference.
+ * The guide may be typed in either direction. When the nuclease is SpCas9-like
+ * (NGG PAM), the orientation that has an NGG PAM is chosen, so a guide typed as
+ * its reverse complement is still placed correctly.
+ * Returns {strand, start, cut, pam, guide, protospacer, pamOk, flipped}
+ * (cut = index of the first base after the break).
  */
 export function locateGuide(ref, guideRaw, cutOffset = 3) {
   const g = cleanSeq(guideRaw);
   if (g.length < 15) return null;
+  const L = g.length, rcg = revComp(g);
+  const cands = [];
+  const ngg = (p) => p.length === 3 && p[1] === 'G' && p[2] === 'G';
   let i = ref.indexOf(g);
-  if (i >= 0) return { strand: '+', start: i, cut: i + g.length - cutOffset, pam: ref.substr(i + g.length, 3), guide: g };
-  const rc = revComp(g);
-  i = ref.indexOf(rc);
-  if (i >= 0) return { strand: '-', start: i, cut: i + cutOffset, pam: revComp(ref.substr(Math.max(0, i - 3), 3)), guide: g };
-  return null;
+  if (i >= 0) {
+    // typed as the + strand protospacer (PAM after it) ...
+    cands.push({ strand: '+', start: i, cut: i + L - cutOffset, pam: ref.substr(i + L, 3), protospacer: g, flipped: false });
+    // ... or typed as the reverse complement of a - strand protospacer (PAM before it on +)
+    cands.push({ strand: '-', start: i, cut: i + cutOffset, pam: revComp(ref.substr(Math.max(0, i - 3), 3)), protospacer: rcg, flipped: true });
+  }
+  i = ref.indexOf(rcg);
+  if (i >= 0) {
+    cands.push({ strand: '-', start: i, cut: i + cutOffset, pam: revComp(ref.substr(Math.max(0, i - 3), 3)), protospacer: g, flipped: false });
+    cands.push({ strand: '+', start: i, cut: i + L - cutOffset, pam: ref.substr(i + L, 3), protospacer: rcg, flipped: true });
+  }
+  if (!cands.length) return null;
+  for (const c of cands) c.pamOk = ngg(c.pam);
+  // prefer a real NGG PAM; otherwise take the guide as typed
+  const pick = cands.find((c) => c.pamOk && !c.flipped) || cands.find((c) => c.pamOk) || cands.find((c) => !c.flipped);
+  return { ...pick, guide: g };
+}
+
+/**
+ * Where does a read sit on the reference, and does it contain a large indel?
+ * Shared k-mers vote for diagonals (refPos - readPos). A read with a large
+ * deletion has anchors on two diagonals; the band is widened to cover both.
+ * Returns {diag, W, hits} or null.
+ */
+export function placeRead(read, index, k, baseW, maxW) {
+  const votes = new Map();
+  let hits = 0;
+  for (let i = 0; i + k <= read.length; i += 2) {
+    const p = index.get(read.substr(i, k));
+    if (p && p.length === 1) { const d = p[0] - i; votes.set(d, (votes.get(d) || 0) + 1); hits++; }
+  }
+  if (!hits) return null;
+  let lo = Infinity, hi = -Infinity, best = 0, bestD = 0;
+  for (const [d, v] of votes) {
+    if (v > best) { best = v; bestD = d; }
+    if (v >= 3) { if (d < lo) lo = d; if (d > hi) hi = d; }
+  }
+  if (lo === Infinity) { lo = hi = bestD; }
+  const span = hi - lo;
+  if (span <= baseW - 15) return { diag: bestD, W: baseW, hits };
+  const W = Math.min(maxW, Math.ceil(span / 2) + 20);
+  return { diag: Math.round((lo + hi) / 2), W, hits };
 }

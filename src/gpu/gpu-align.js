@@ -5,12 +5,12 @@
 import { alignFill, traceback } from '../core/align.js';
 
 const WGSL = /* wgsl */ `
-struct Params { m: u32, W: u32, nReads: u32, match_: i32, mismatch: i32, ext: i32, pad0: u32, pad1: u32 };
+struct Params { m: u32, W: u32, nReads: u32, match_: i32, mismatch: i32, ext: i32, baseW: u32, pad1: u32 };
 @group(0) @binding(0) var<uniform> P: Params;
 @group(0) @binding(1) var<storage, read> refB: array<u32>;
 @group(0) @binding(2) var<storage, read> goB: array<i32>;
 @group(0) @binding(3) var<storage, read> reads: array<u32>;
-@group(0) @binding(4) var<storage, read> rmeta: array<i32>;   // per read: offset, len, diag0, tbOffset(u32 words)
+@group(0) @binding(4) var<storage, read> rmeta: array<i32>;   // per read: offset, len, diag0, tbOffset(u32 words), W
 @group(0) @binding(5) var<storage, read_write> tb: array<u32>;
 @group(0) @binding(6) var<storage, read_write> outB: array<i32>; // per read: score, endK
 
@@ -24,13 +24,17 @@ fn refBase(j: u32) -> u32 { return (refB[j >> 2u] >> ((j & 3u) * 8u)) & 255u; }
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let r = gid.x;
   if (r >= P.nReads) { return; }
-  let off = u32(rmeta[r * 4u]);
-  let n = u32(rmeta[r * 4u + 1u]);
-  let diag0 = rmeta[r * 4u + 2u];
-  let tbo = u32(rmeta[r * 4u + 3u]);
-  let bw = 2u * P.W + 1u;
+  let off = u32(rmeta[r * 5u]);
+  let n = u32(rmeta[r * 5u + 1u]);
+  let diag0 = rmeta[r * 5u + 2u];
+  let tbo = u32(rmeta[r * 5u + 3u]);
+  let Wr = u32(rmeta[r * 5u + 4u]);
+  let bw = 2u * Wr + 1u;
   let m = i32(P.m);
-  let dLo = diag0 - i32(P.W);
+  let dLo = diag0 - i32(Wr);
+  // wider band than the base = read with a large deletion: deletion extension is free
+  var dext: i32 = P.ext;
+  if (Wr > P.baseW) { dext = 0; }
   var Hp: array<i32, 255>;
   var Fp: array<i32, 255>;
   var Hc: array<i32, 255>;
@@ -60,8 +64,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       } else {
         var e: i32 = NEG;
         if (j >= 1 && k >= 1u) {
-          let eOpen = Hleft - goB[j - 1] - P.ext;
-          let eExt = Ecur - P.ext;
+          let eOpen = Hleft - goB[j - 1] - dext;
+          let eExt = Ecur - dext;
           if (eExt > eOpen) { e = eExt; t = t | 4u; } else { e = eOpen; }
         }
         var f: i32 = NEG;
@@ -149,9 +153,10 @@ export class GpuAligner {
    * Returns [{refStart, refEnd, ops, score}] (null where alignment failed).
    */
   async alignAll(reads, ref, go, W, sc, onProgress) {
-    if (W > 127) throw new Error('GPU band limited to 127');
+    // each read may carry its own band half-width (rd.W); W is the default
     const dev = this.device;
-    const bw = 2 * W + 1;
+    const Wof = (rd) => rd.W || W;
+    if (reads.some((rd) => Wof(rd) > 127)) throw new Error('GPU band limited to 127');
     const out = new Array(reads.length).fill(null);
     const refBuf = this._buf(pack4(ref), GPUBufferUsage.STORAGE);
     const goBuf = this._buf(go, GPUBufferUsage.STORAGE);
@@ -161,24 +166,24 @@ export class GpuAligner {
       // choose a batch that fits the traceback buffer
       let words = 0, i1 = i0, readLen = 0;
       while (i1 < reads.length) {
-        const w = Math.ceil(((reads[i1].codes.length + 1) * bw) / 4);
+        const w = Math.ceil(((reads[i1].codes.length + 1) * (2 * Wof(reads[i1]) + 1)) / 4);
         if ((words + w) * 4 > this.maxBuf && i1 > i0) break;
         words += w; readLen += reads[i1].codes.length; i1++;
         if (i1 - i0 >= 16384) break;
       }
       const nb = i1 - i0;
-      const meta = new Int32Array(nb * 4);
+      const meta = new Int32Array(nb * 5);
       const allCodes = new Uint8Array(readLen + 4 * nb);
       let off = 0, tbo = 0;
       for (let r = 0; r < nb; r++) {
         const rd = reads[i0 + r];
         allCodes.set(rd.codes, off);
-        meta[r * 4] = off; meta[r * 4 + 1] = rd.codes.length; meta[r * 4 + 2] = rd.diag0; meta[r * 4 + 3] = tbo;
+        meta[r * 5] = off; meta[r * 5 + 1] = rd.codes.length; meta[r * 5 + 2] = rd.diag0; meta[r * 5 + 3] = tbo; meta[r * 5 + 4] = Wof(rd);
         off += rd.codes.length;
-        tbo += Math.ceil(((rd.codes.length + 1) * bw) / 4);
+        tbo += Math.ceil(((rd.codes.length + 1) * (2 * Wof(rd) + 1)) / 4);
       }
       pv.setUint32(0, ref.length, true); pv.setUint32(4, W, true); pv.setUint32(8, nb, true);
-      pv.setInt32(12, sc.match, true); pv.setInt32(16, sc.mismatch, true); pv.setInt32(20, sc.gapExtend, true);
+      pv.setInt32(12, sc.match, true); pv.setInt32(16, sc.mismatch, true); pv.setInt32(20, sc.gapExtend, true); pv.setUint32(24, W, true);
       const pBuf = this._buf(new Uint8Array(params), GPUBufferUsage.UNIFORM);
       const rBuf = this._buf(pack4(allCodes.subarray(0, off)), GPUBufferUsage.STORAGE);
       const mBuf = this._buf(meta, GPUBufferUsage.STORAGE);
@@ -204,9 +209,10 @@ export class GpuAligner {
       const o = new Int32Array(oRead.getMappedRange());
       for (let r = 0; r < nb; r++) {
         const rd = reads[i0 + r];
-        const base = meta[r * 4 + 3] * 4;
+        const Wr = Wof(rd), bw = 2 * Wr + 1;
+        const base = meta[r * 5 + 3] * 4;
         const view = tbBytes.subarray(base, base + (rd.codes.length + 1) * bw);
-        const aln = traceback(view, bw, rd.codes.length, rd.diag0, W, o[r * 2 + 1]);
+        const aln = traceback(view, bw, rd.codes.length, rd.diag0, Wr, o[r * 2 + 1]);
         if (aln) aln.score = o[r * 2];
         out[i0 + r] = aln;
       }
@@ -225,8 +231,9 @@ export class GpuAligner {
     if (!sample.length) return true;
     const g = await this.alignAll(sample, ref, go, W, sc);
     for (let i = 0; i < sample.length; i++) {
-      const f = alignFill(sample[i].codes, ref, go, sample[i].diag0, W, sc);
-      const c = traceback(f.tb, f.bw, sample[i].codes.length, sample[i].diag0, W, f.endK);
+      const Wr = sample[i].W || W;
+      const f = alignFill(sample[i].codes, ref, go, sample[i].diag0, Wr, sc, Wr > W);
+      const c = traceback(f.tb, f.bw, sample[i].codes.length, sample[i].diag0, Wr, f.endK);
       const a = g[i];
       if (!c !== !a) return false;
       if (c && (c.ops !== a.ops || c.refStart !== a.refStart || f.score !== a.score)) return false;

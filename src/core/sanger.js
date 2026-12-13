@@ -124,7 +124,7 @@ export function analyzeTrace(sampleRaw, ref, cut, opts = {}) {
   // 1) map the clean region before the cut
   const dAll = estimateDiagonal(t.calls.slice(gs, ge), idx, 10, 2);
   if (!dAll) return { name: t.name, error: 'Could not place the trace on the reference.' };
-  const approxCut = cut - dAll.diag; // trace index near the cut
+  const approxCut = cut - dAll.diag + gs; // trace index near the cut (diagonal is relative to the clean region)
   if (approxCut < gs + 20) return { name: t.name, error: 'The trace starts too close to (or after) the cut site; at least ~30 good bases are needed before the cut.' };
   const up = alignCalls(t.calls, gs, Math.min(ge, approxCut - 3), ref, refCodes, idx, cut);
   if (!up) return { name: t.name, error: 'Could not align the region before the cut.' };

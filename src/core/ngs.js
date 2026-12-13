@@ -32,7 +32,7 @@ function revStr(s) { let o = ''; for (let i = s.length - 1; i >= 0; i--) o += s[
  * Merge R1 with the reverse complement of R2 by finding their overlap.
  * Returns merged sequence or null.
  */
-export function mergePair(s1, q1, s2, q2, minOverlap = 15, maxMismatchFrac = 0.1) {
+export function mergePair(s1, q1, s2, q2, minOverlap = 20, maxMismatchFrac = 0.05) {
   const r2 = revComp(s2);
   const rq2 = q2 ? revStr(q2) : null;
   const a = s1.length, b = r2.length;
@@ -124,24 +124,34 @@ export async function prepareReads(r1Iter, r2Iter, amplicons, opts, progress) {
     if (!fwd) { // f matches the reverse strand: mate is forward
       if (r && r.length >= minLen) { const t = f, tq = fq; f = r; fq = rq; r = t; rq = tq; fwd = true; }
     }
-    let read = null;
-    if (fwd && r && merge && r.length >= 15) {
-      read = mergePair(f, fq, r, rq);
-      if (read) stats.merged++;
-    }
-    if (!read) {
-      if (fwd && f.length >= minLen) read = f;
-      else if (f.length >= minLen) read = revComp(f);
-      else if (r && r.length >= minLen) read = fwd ? revComp(r) : r;
-      if (read) stats.single++;
-    }
-    if (!read || read.length < minLen) { stats.tooShort++; continue; }
-    stats.perAmp[as.amp]++;
+    // Join the pair when the mates overlap. Otherwise keep each usable mate as its
+    // own read (src 1 = forward mate, src 2 = reverse mate, flipped to the forward strand),
+    // so cut sites covered by only one mate are still measured.
+    let merged = null;
+    if (fwd && r && merge && r.length >= 15) merged = mergePair(f, fq, r, rq);
     const u = uniques[as.amp];
-    u.set(read, (u.get(read) || 0) + 1);
+    const add = (src, seq) => { const key = src + seq; u.set(key, (u.get(key) || 0) + 1); };
+    if (merged && merged.length >= minLen) { stats.merged++; stats.perAmp[as.amp]++; add('0', merged); continue; }
+    if (!r) { // single-end data
+      const one = fwd ? f : revComp(f);
+      if (one.length >= minLen) { stats.single++; stats.perAmp[as.amp]++; add('0', one); } else stats.tooShort++;
+      continue;
+    }
+    // fwd: f is the forward mate. Otherwise f read the reverse strand and r (short) is the forward mate.
+    const m1 = fwd ? f : (r || ''), m2 = fwd ? revComp(r) : revComp(f);
+    let used = false;
+    if (m1.length >= minLen) { add('1', m1); used = true; }
+    if (m2.length >= minLen) { add('2', m2); used = true; }
+    if (used) { stats.single++; stats.perAmp[as.amp]++; } else stats.tooShort++;
   }
   const top = [...unassignedStarts.entries()].sort((x, y) => y[1] - x[1]).slice(0, 8);
-  return { uniques: uniques.map((m) => ({ seqs: [...m.keys()], counts: [...m.values()] })), stats, unassignedTop: top };
+  return {
+    uniques: uniques.map((m) => {
+      const keys = [...m.keys()];
+      return { seqs: keys.map((k) => k.slice(1)), srcs: keys.map((k) => +k[0]), counts: [...m.values()] };
+    }),
+    stats, unassignedTop: top,
+  };
 }
 
 /**
@@ -195,6 +205,18 @@ export function alleleView(read, refStr, aln, lo, hi) {
  */
 export function quantify(results, refStr, cut, opts = {}) {
   const w = opts.window ?? 3;
+  // Other cut sites in the same amplicon. A deletion that removes the DNA between
+  // this cut and one of them counts as an edit here even when its end lies outside
+  // the window, because repair of a double cut often resects a few bases first.
+  const others = (opts.otherCuts || []).filter((c) => c !== cut);
+  // For pairs that could not be joined, both mates are in the list. Use only the mate
+  // type that covers this cut site best, so no DNA molecule is counted twice.
+  {
+    const cov = [0, 0, 0];
+    for (const r of results) if (r.aln && r.src && r.aln.refStart <= cut - w - 10 && r.aln.refEnd >= cut + w + 10) cov[r.src] += r.count;
+    const keep = cov[1] >= cov[2] ? 1 : 2;
+    results = results.filter((r) => !r.src || r.src === keep);
+  }
   const endMargin = opts.endMargin ?? 8;
   const flank = opts.flank ?? 25;
   const m = refStr.length;
@@ -218,8 +240,8 @@ export function quantify(results, refStr, cut, opts = {}) {
     for (const d of dels) for (let j = d.pos; j < d.pos + d.len; j++) delF[j] += c;
     for (const s of ins) insF[s.pos] += c;
     for (const p of ev.subs) subF[p] += c;
-    // indels touching the quantification window
-    const wd = dels.filter((d) => d.pos <= wHi && d.pos + d.len >= wLo);
+    // indels touching the quantification window, plus deletions joining this cut to another
+    const wd = dels.filter((d) => d.pos <= wHi && d.pos + d.len >= wLo || others.some((o) => joinsSites([d], Math.min(cut, o), Math.max(cut, o))));
     const wi = ins.filter((s) => s.pos >= wLo && s.pos <= wHi);
     if (!wd.length && !wi.length) {
       S.unmodified += c;
@@ -253,4 +275,34 @@ export function quantify(results, refStr, cut, opts = {}) {
   const pos = [];
   for (let j = 0; j < m; j++) pos.push({ j, cov: cov[j], del: cov[j] ? delF[j] / cov[j] : 0, ins: cov[j] ? insF[j] / cov[j] : 0, sub: cov[j] ? subF[j] / cov[j] : 0 });
   return { summary: S, sizeHist: [...sizeHist.entries()].sort((a, b) => a[0] - b[0]), alleles: alleleList, positions: pos, cut, window: w, viewStart: lo };
+}
+
+/**
+ * Reads with one deletion that removes the DNA between two cut sites.
+ * Only reads that cover both sites (joined pairs or long single reads) are considered.
+ */
+// A deletion "joins" two cut sites when it removes the DNA between them; each end may
+// sit up to JOIN_SLACK bases from its cut (repair often uses short repeats near the cut).
+export const JOIN_SLACK = 10;
+export function joinsSites(dels, c1, c2, slack = JOIN_SLACK) {
+  return dels.some((x) => x.pos <= c1 + slack && x.pos >= c1 - slack - 5 && x.pos + x.len >= c2 - slack && x.pos + x.len <= c2 + slack + 5);
+}
+export function betweenSites(results, refStr, c1, c2, w = 3) {
+  // Joined pairs (src 0) always count. For pairs that could not be joined, a mate
+  // that covers both sites by itself also counts, using one mate type only
+  // (the one covering both sites more often), so no molecule is counted twice.
+  const tally = [0, 1, 2].map(() => ({ spanning: 0, joined: 0, sizes: new Map() }));
+  for (const r of results) {
+    if (!r.aln || !alignmentLooksReal(r.read, refStr, r.aln)) continue;
+    if (r.aln.refStart > c1 - w - 10 || r.aln.refEnd < c2 + w + 10) continue;
+    const t = tally[r.src || 0];
+    t.spanning += r.count;
+    const ev = alignmentEvents(r.read, refStr, r.aln);
+    const d = ev.dels.find((x) => joinsSites([x], c1, c2));
+    if (d) { t.joined += r.count; t.sizes.set(d.len, (t.sizes.get(d.len) || 0) + r.count); }
+  }
+  const mate = tally[1].spanning >= tally[2].spanning ? tally[1] : tally[2];
+  const sizes = new Map(tally[0].sizes);
+  for (const [k, v] of mate.sizes) sizes.set(k, (sizes.get(k) || 0) + v);
+  return { spanning: tally[0].spanning + mate.spanning, joined: tally[0].joined + mate.joined, sizes: [...sizes.entries()].sort((a, b) => b[1] - a[1]) };
 }
