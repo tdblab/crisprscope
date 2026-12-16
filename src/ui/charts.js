@@ -1,7 +1,14 @@
 // Small SVG chart helpers. Colors come from CSS classes so light/dark themes both work.
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmt = (v, d = 1) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(d));
+const fmt = (v, d = 1) => {
+  if (Math.abs(v) >= 100) return v.toFixed(0);
+  let e = d;
+  while (e < 6 && v > 0 && v < 0.5 / 10 ** e) e++;
+  return v.toFixed(e);
+};
+// Decimals needed so neighboring axis ticks of this step still read apart.
+const stepDp = (step) => Math.max(0, Math.min(6, Math.ceil(-Math.log10(step || 1))));
 
 function niceMax(v) {
   if (v <= 0) return 1;
@@ -41,7 +48,7 @@ export function indelBars(data, opts = {}) {
   let g = '';
   for (let t = 0; t <= 4; t++) {
     const v = (ymax * t) / 4, y = T + (H - T - Bm) * (1 - t / 4);
-    g += `<line class="grid" x1="${L}" x2="${W - Rm}" y1="${y}" y2="${y}"/><text class="tick" x="${L - 8}" y="${y}" text-anchor="end" dominant-baseline="central">${fmt(v)}%</text>`;
+    g += `<line class="grid" x1="${L}" x2="${W - Rm}" y1="${y}" y2="${y}"/><text class="tick" x="${L - 8}" y="${y}" text-anchor="end" dominant-baseline="central">${fmt(v, stepDp(ymax / 4))}%</text>`;
   }
   for (let s = lo; s <= hi; s++) {
     const v = map.get(s) || 0;
@@ -85,7 +92,7 @@ export function positionPlot(positions, cut, guide, opts = {}) {
   }
   for (let t = 0; t <= 4; t++) {
     const v = (ymax * t) / 4, y = T + (H - T - Bm) * (1 - t / 4);
-    g += `<line class="grid" x1="${L}" x2="${W - Rm}" y1="${y}" y2="${y}"/><text class="tick" x="${L - 8}" y="${y}" text-anchor="end" dominant-baseline="central">${fmt(v)}%</text>`;
+    g += `<line class="grid" x1="${L}" x2="${W - Rm}" y1="${y}" y2="${y}"/><text class="tick" x="${L - 8}" y="${y}" text-anchor="end" dominant-baseline="central">${fmt(v, stepDp(ymax / 4))}%</text>`;
   }
   const line = (key) => positions.map((p, i) => `${i ? 'L' : 'M'}${X(p.j).toFixed(1)},${Y(p[key]).toFixed(1)}`).join('');
   const area = (key) => `${line(key)}L${X(m - 1)},${Y(0)}L${X(0)},${Y(0)}Z`;

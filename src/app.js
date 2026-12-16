@@ -10,7 +10,14 @@ import { drawTrace } from './ui/trace-view.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const pct = (v, d = 1) => (v == null || isNaN(v) ? 'n/a' : `${v.toFixed(d)}%`);
+// Percent text. Adds decimals when a small (or near-complete) value would
+// otherwise round away to 0.0% or 100.0%, so rare alleles stay visible.
+const pct = (v, d = 1) => {
+  if (v == null || isNaN(v)) return 'n/a';
+  let e = d;
+  while (e < 6 && ((v > 0 && v < 0.5 / 10 ** e) || (v < 100 && 100 - v < 0.5 / 10 ** e))) e++;
+  return `${v.toFixed(e)}%`;
+};
 const num = (v) => Math.round(v).toLocaleString();
 
 const state = { mode: 'sanger', sanger: [], ngs: { r1: null, r2: null }, results: { sanger: null, ngs: null }, demoNote: { sanger: false, ngs: false } };
@@ -413,7 +420,7 @@ function outcomeFigure(parts, N, center) {
   let leg = '';
   parts.forEach((p, i) => {
     const y = 70 + i * 34;
-    leg += `<rect class="${p.cls}" x="240" y="${y - 9}" width="18" height="18" rx="4"/><text class="tick" x="268" y="${y}" dominant-baseline="central">${p.label}</text><text class="val" x="470" y="${y}" text-anchor="end" dominant-baseline="central">${((100 * p.value) / N).toFixed(1)}%</text>`;
+    leg += `<rect class="${p.cls}" x="240" y="${y - 9}" width="18" height="18" rx="4"/><text class="tick" x="268" y="${y}" dominant-baseline="central">${p.label}</text><text class="val" x="470" y="${y}" text-anchor="end" dominant-baseline="central">${pct((100 * p.value) / N)}</text>`;
   });
   return `<svg viewBox="0 0 490 220" class="chart" role="img">${ring}${leg}</svg>`;
 }
